@@ -86,7 +86,7 @@ class XHSCrawler:
         """
         search_url = f"{self.BASE_URL}/search_result?keyword={keyword}"
         print(f"正在搜索: {keyword}")
-        page.goto(search_url, wait_until='networkidle')
+        page.goto(search_url, wait_until='networkidle', timeout=60000)
 
         # 等待搜索结果加载
         time.sleep(3)

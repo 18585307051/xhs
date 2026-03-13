@@ -17,6 +17,7 @@ config = Config()
 
 # 初始化数据库
 db = Database(config.DATABASE_PATH)
+db.init_database()  # 创建数据库表
 
 
 def get_services():
