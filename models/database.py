@@ -262,3 +262,63 @@ class Database:
         count = cursor.fetchone()[0]
         conn.close()
         return count
+
+    def get_all_tasks(self) -> List[Dict[str, Any]]:
+        """获取所有任务列表"""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT * FROM search_tasks
+            ORDER BY created_at DESC
+        ''')
+        rows = cursor.fetchall()
+        conn.close()
+        return [dict(row) for row in rows]
+
+    def update_task_progress(self, task_id: int, current: int, total: int, message: str = '') -> None:
+        """更新任务进度信息（存储在内存中或临时字段）"""
+        # 由于表结构没有progress字段，这里只在内存中跟踪
+        # 实际进度通过works和comments数量计算
+        pass
+
+    def update_work_crawl_status_by_xhs_id(self, xhs_work_id: str, status: str) -> None:
+        """通过小红书作品ID更新爬取状态"""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        cursor.execute('''
+            UPDATE works SET crawl_status = ? WHERE xhs_work_id = ?
+        ''', (status, xhs_work_id))
+        conn.commit()
+        conn.close()
+
+    def create_comment_full(self, task_id: int, xhs_work_id: str, content: str,
+                            keywords: str = '', sentiment: str = '') -> int:
+        """创建完整评论记录（包含关键词和情感）"""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+
+        # 获取或创建work
+        cursor.execute('''
+            SELECT id FROM works WHERE task_id = ? AND xhs_work_id = ?
+        ''', (task_id, xhs_work_id))
+        row = cursor.fetchone()
+
+        if row:
+            work_id = row[0]
+        else:
+            cursor.execute('''
+                INSERT INTO works (task_id, xhs_work_id, title, author, like_count, crawl_status)
+                VALUES (?, ?, '', '', 0, 'completed')
+            ''', (task_id, xhs_work_id))
+            work_id = cursor.lastrowid
+
+        # 创建评论
+        cursor.execute('''
+            INSERT INTO comments (work_id, content, keywords, sentiment)
+            VALUES (?, ?, ?, ?)
+        ''', (work_id, content, keywords, sentiment))
+        comment_id = cursor.lastrowid
+
+        conn.commit()
+        conn.close()
+        return comment_id

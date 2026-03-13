@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小红书评论分析系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>小红书评论分析系统</h1>
+            <p class="subtitle">搜索关键词 → 爬取评论 → 情感分析 → 词云展示</p>
+        </header>
+
+        <!-- 创建任务区域 -->
+        <section class="create-task">
+            <h2>创建分析任务</h2>
+            <form id="taskForm">
+                <div class="form-group">
+                    <label for="keyword">搜索关键词:</label>
+                    <input type="text" id="keyword" name="keyword" placeholder="请输入小红书搜索关键词" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="maxWorks">最大作品数:</label>
+                        <input type="number" id="maxWorks" name="maxWorks" value="200" min="1" max="500">
+                    </div>
+                    <div class="form-group">
+                        <label for="commentsPerWork">每作品评论数:</label>
+                        <input type="number" id="commentsPerWork" name="commentsPerWork" value="50" min="1" max="200">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">创建任务</button>
+            </form>
+        </section>
+
+        <!-- 任务列表 -->
+        <section class="task-list">
+            <h2>任务列表</h2>
+            <div id="taskList"></div>
+        </section>
+
+        <!-- 任务进度 -->
+        <section class="task-progress" id="progressSection" style="display: none;">
+            <h2>任务进度</h2>
+            <div class="progress-info">
+                <span id="progressStatus">准备中...</span>
+                <span id="progressText">0/0</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <p id="progressMessage"></p>
+        </section>
+
+        <!-- 结果展示 -->
+        <section class="results" id="resultsSection" style="display: none;">
+            <h2>分析结果</h2>
+
+            <!-- 统计信息 -->
+            <div class="statistics">
+                <div class="stat-card">
+                    <span class="stat-value" id="statTotal">0</span>
+                    <span class="stat-label">总评论数</span>
+                </div>
+                <div class="stat-card positive">
+                    <span class="stat-value" id="statPositive">0</span>
+                    <span class="stat-label">好评数</span>
+                </div>
+                <div class="stat-card negative">
+                    <span class="stat-value" id="statNegative">0</span>
+                    <span class="stat-label">差评数</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="statPositiveRate">0%</span>
+                    <span class="stat-label">好评率</span>
+                </div>
+            </div>
+
+            <!-- 词云展示 -->
+            <div class="wordcloud-container">
+                <div class="wordcloud-section">
+                    <h3>好评词云</h3>
+                    <div id="positiveWordcloud" class="wordcloud"></div>
+                </div>
+                <div class="wordcloud-section">
+                    <h3>差评词云</h3>
+                    <div id="negativeWordcloud" class="wordcloud"></div>
+                </div>
+            </div>
+
+            <!-- 导出按钮 -->
+            <div class="export-buttons">
+                <button class="btn btn-success" id="exportExcel">导出Excel</button>
+                <button class="btn btn-info" id="exportPositiveImg">下载好评词云</button>
+                <button class="btn btn-info" id="exportNegativeImg">下载差评词云</button>
+            </div>
+
+            <!-- 评论列表 -->
+            <div class="comments-section">
+                <h3>评论列表</h3>
+                <div class="filter-bar">
+                    <button class="btn btn-sm" data-filter="all">全部</button>
+                    <button class="btn btn-sm btn-positive" data-filter="好评">好评</button>
+                    <button class="btn btn-sm btn-negative" data-filter="差评">差评</button>
+                </div>
+                <table class="comments-table">
+                    <thead>
+                        <tr>
+                            <th>评论原文</th>
+                            <th>关键词</th>
+                            <th>分类</th>
+                        </tr>
+                    </thead>
+                    <tbody id="commentsBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
