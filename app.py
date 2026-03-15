@@ -160,14 +160,17 @@ def run_task(task_id):
             # 提取关键词
             keywords = services['keyword_extractor'].extract_single(
                 item['comment'],
-                use_llm=True
+                use_llm=config.USE_LLM
             )
 
-            # 分类
-            sentiment = services['classifier'].classify_single(
-                item['comment'],
-                keywords
-            )
+            # 分类 (根据配置决定是否启用)
+            if config.ENABLE_SENTIMENT_ANALYSIS:
+                sentiment = services['classifier'].classify_single(
+                    item['comment'],
+                    keywords
+                )
+            else:
+                sentiment = '未分类'
 
             # 保存结果
             db.create_comment_full(

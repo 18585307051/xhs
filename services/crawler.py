@@ -249,10 +249,12 @@ class XHSCrawler:
 
                     if self.db and task_id:
                         # 更新状态
-                        self.db.update_work_crawl_status(work['id'], 'completed')
+                        self.db.update_work_crawl_status_by_xhs_id(work['id'], 'completed')
 
             except Exception as e:
+                import traceback
                 print(f"爬取失败: {e}")
+                traceback.print_exc()  # 打印完整错误堆栈
                 if self.db and task_id:
                     self.db.update_task_status(task_id, 'failed')
                 all_data = []

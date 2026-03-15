@@ -10,7 +10,7 @@ class Config:
     GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash")
 
     # 小红书 Cookie
-    XHS_COOKIE = os.environ.get("XHS_COOKIE", "abRequestId=d69d854a-f613-59c2-9213-d19d4c28c6fa; a1=1979f7b974ew1o5mmchhhmwyu0gkiavzve724jl4250000925504; webId=e6bf8e993f028f43ed0db631251ad503; gid=yjWjiWDjdqhjyjWjiWDjWdV14dEyl266SxxxW4J6Ev78kJ28T30hu4888jJ22848WfdWS2fY; customerClientId=811227024102266; x-user-id-creator.xiaohongshu.com=6087b7ff000000000101efca; xsecappid=xhs-pc-web; webBuild=6.0.0; acw_tc=0a4a84f817734171354808829e41cfa3851978cb479fe8abbe3521527cba55; websectiga=9730ffafd96f2d09dc024760e253af6ab1feb0002827740b95a255ddf6847fc8; sec_poison_id=98b7f85e-a70a-4b91-93a8-d984bda23c40; web_session=040069b4aa4cc87d5af1847c813b4b774d1ee4; id_token=VjEAAMqCLQlqgVev7VPCq0beAtZ9w5F4LMlKMcCuo8fA9jDV8f/hnTJFWbqB0DxYnfQxqiog1svp9Zcb2u1TdEGHmYhYyA02f5NpA3IJAGLV1y4zLnbj0M7ezpDr6N9owNtkXM96; unread={%22ub%22:%2269b3689f0000000016008a15%22%2C%22ue%22:%2269b3ec64000000001a03712e%22%2C%22uc%22:34}; loadts=1773417875672")
+    XHS_COOKIE = os.environ.get("XHS_COOKIE", "abRequestId=d69d854a-f613-59c2-9213-d19d4c28c6fa; a1=1979f7b974ew1o5mmchhhmwyu0gkiavzve724jl4250000925504; webId=e6bf8e993f028f43ed0db631251ad503; gid=yjWjiWDjdqhjyjWjiWDjWdV14dEyl266SxxxW4J6Ev78kJ28T30hu4888jJ22848WfdWS2fY; customerClientId=811227024102266; x-user-id-creator.xiaohongshu.com=6087b7ff000000000101efca; xsecappid=xhs-pc-web; webBuild=6.0.0; acw_tc=0ad5916f17735859318832134e5becb8c3616d047a1fa1905873ca85587cf7; web_session=040069b8e599bd2645a7458e833b4b228420fa; id_token=VjEAAO0YaMXeMHVaDA6c5MQD6aesbCugvscVVJrMbfc48VurVN+C7ibGt5WDDfLOeB38/Vw99dbzkc2T7hy8QEuhPqaW21hzSSMV4v07mD/l79WhedtTbG9o58R3n0NwWWp+X0dU; unread={%22ub%22:%2269a7a0cc000000001d01236c%22%2C%22ue%22:%2269b6a1ba000000002100606c%22%2C%22uc%22:20}; websectiga=f47eda31ec99545da40c2f731f0630efd2b0959e1dd10d5fedac3dce0bd1e04d; sec_poison_id=dece1915-07be-47b8-900c-7abcc4c47190; loadts=1773587096619")
 
     # 数据库
     DATABASE_PATH = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "data", "xhs_analyzer.db"))
@@ -19,11 +19,17 @@ class Config:
     OUTPUT_DIR = os.environ.get("OUTPUT_DIR", os.path.join(BASE_DIR, "output"))
 
     # 爬虫配置
-    MAX_WORKS_DEFAULT = 200
-    COMMENTS_PER_WORK_DEFAULT = 50
+    MAX_WORKS_DEFAULT = 20
+    COMMENTS_PER_WORK_DEFAULT = 10
 
     # 分类配置
-    CLASSIFY_BATCH_SIZE = 50
+    CLASSIFY_BATCH_SIZE = 5
+
+    # 情感分析开关 (True=启用, False=暂停)
+    ENABLE_SENTIMENT_ANALYSIS = False
+
+    USE_LLM = False
+     
 
     @classmethod
     def ensure_dirs(cls):
