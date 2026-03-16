@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m pytest tests/test_database.py -v)",
+      "Bash(python -m pytest tests/test_gemini_client.py -v)",
+      "Bash(python -m pytest tests/test_keyword_extractor.py -v)",
+      "Bash(python -m pytest tests/test_classifier.py -v)",
+      "Bash(python -c pytest tests/test_classifier.py -v)",
+      "Bash(python -m pytest tests/ -v)",
+      "Bash(pip install:*)",
+      "Bash(python -m playwright install chromium)",
+      "Bash(python -m pytest tests/ -v --ignore=tests/test_app.py)",
+      "Bash(python -c \"from app import app; print\\(''Flask app loaded successfully''\\)\")",
+      "Bash(python -m pytest tests/ -v --tb=short)",
+      "Bash(python app.py)",
+      "Bash(curl -s http://localhost:5000/api/tasks)",
+      "Bash(curl -s http://localhost:5000/api/tasks/1)",
+      "Bash(curl -s http://localhost:5000/api/tasks/8)",
+      "Bash(python -c \":*)",
+      "Bash(taskkill /F python.exe)",
+      "Bash(python test_flow.py)",
+      "Bash(set PYTHONIOENCODING=utf-8)",
+      "Bash(python test_crawler_only.py)",
+      "Bash(python test_simple.py)",
+      "Bash(dir \"C:\\\\Users\\\\张炳前\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\code\\\\temp\")"
+    ]
+  }
+}

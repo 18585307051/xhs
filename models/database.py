@@ -1,6 +1,7 @@
 """数据库模块 - SQLite模型和操作"""
 import sqlite3
 import json
+import uuid
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 
@@ -55,7 +56,9 @@ class Database:
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS comments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                uuid TEXT UNIQUE NOT NULL,
                 work_id INTEGER NOT NULL,
+                search_keyword TEXT,
                 content TEXT NOT NULL,
                 keywords TEXT,
                 sentiment TEXT,
@@ -292,7 +295,9 @@ class Database:
         conn.close()
 
     def create_comment_full(self, task_id: int, xhs_work_id: str, content: str,
-                            keywords: str = '', sentiment: str = '') -> int:
+                            keywords: str = '', sentiment: str = '',
+                            search_keyword: str = '', author: str = '',
+                            like_count: int = 0, work_title: str = '') -> int:
         """创建完整评论记录（包含关键词和情感）"""
         conn = self._get_connection()
         cursor = conn.cursor()
@@ -305,20 +310,69 @@ class Database:
 
         if row:
             work_id = row[0]
+            # 更新work信息
+            if work_title or author or like_count:
+                cursor.execute('''
+                    UPDATE works SET title = COALESCE(NULLIF(?, ''), title),
+                                     author = COALESCE(NULLIF(?, ''), author),
+                                     like_count = CASE WHEN ? > 0 THEN ? ELSE like_count END
+                    WHERE id = ?
+                ''', (work_title, author, like_count, like_count, work_id))
         else:
             cursor.execute('''
                 INSERT INTO works (task_id, xhs_work_id, title, author, like_count, crawl_status)
-                VALUES (?, ?, '', '', 0, 'completed')
-            ''', (task_id, xhs_work_id))
+                VALUES (?, ?, ?, ?, ?, 'completed')
+            ''', (task_id, xhs_work_id, work_title, author, like_count))
             work_id = cursor.lastrowid
+
+        # 生成UUID
+        comment_uuid = str(uuid.uuid4())
 
         # 创建评论
         cursor.execute('''
-            INSERT INTO comments (work_id, content, keywords, sentiment)
-            VALUES (?, ?, ?, ?)
-        ''', (work_id, content, keywords, sentiment))
+            INSERT INTO comments (uuid, work_id, search_keyword, content, keywords, sentiment)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (comment_uuid, work_id, search_keyword, content, keywords, sentiment))
         comment_id = cursor.lastrowid
 
         conn.commit()
         conn.close()
         return comment_id
+
+    def get_comments_full_for_export(self, task_id: int) -> List[Dict[str, Any]]:
+        """获取完整的评论数据用于Excel导出"""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT
+                c.uuid,
+                c.search_keyword,
+                c.content,
+                c.keywords,
+                c.sentiment,
+                w.xhs_work_id,
+                w.title as work_title,
+                w.author,
+                w.like_count
+            FROM comments c
+            JOIN works w ON c.work_id = w.id
+            WHERE w.task_id = ?
+            ORDER BY c.id
+        ''', (task_id,))
+        rows = cursor.fetchall()
+        conn.close()
+
+        result = []
+        for row in rows:
+            result.append({
+                'uuid': row['uuid'],
+                'search_keyword': row['search_keyword'],
+                'xhs_work_id': row['xhs_work_id'],
+                'work_title': row['work_title'],
+                'author': row['author'],
+                'like_count': row['like_count'],
+                'content': row['content'],
+                'keywords': row['keywords'],
+                'sentiment': row['sentiment']
+            })
+        return result

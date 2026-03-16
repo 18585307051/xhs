@@ -65,6 +65,23 @@ class XHSCrawler:
                 return match.group(1)
         return None
 
+    def _parse_like_count(self, text: str) -> int:
+        """解析点赞数文本为数字"""
+        if not text:
+            return 0
+        text = text.strip().lower()
+        try:
+            if '万' in text or 'w' in text:
+                num = float(re.search(r'[\d.]+', text).group())
+                return int(num * 10000)
+            elif 'k' in text:
+                num = float(re.search(r'[\d.]+', text).group())
+                return int(num * 1000)
+            else:
+                return int(re.search(r'\d+', text).group())
+        except:
+            return 0
+
     def _setup_browser(self, playwright) -> tuple:
         """设置浏览器和页面"""
         browser = playwright.chromium.launch(headless=self.headless)
@@ -82,7 +99,7 @@ class XHSCrawler:
             page: Playwright页面对象
 
         Returns:
-            作品列表 [{'id': ..., 'title': ..., 'url': ...}, ...]
+            作品列表 [{'id': ..., 'title': ..., 'author': ..., 'like_count': ..., 'url': ...}, ...]
         """
         search_url = f"{self.BASE_URL}/search_result?keyword={keyword}"
         print(f"正在搜索: {keyword}")
@@ -98,27 +115,53 @@ class XHSCrawler:
         max_scrolls = 20  # 最多滚动20次
 
         while len(works) < self.max_works and scroll_times < max_scrolls:
-            # 解析当前页面的作品
-            items = page.query_selector_all('a[href*="/explore/"]')
+            # 解析笔记卡片 - 使用section.note-item作为容器
+            sections = page.query_selector_all('section.note-item')
 
-            for item in items:
+            for sec in sections:
                 try:
-                    href = item.get_attribute('href') or ''
+                    # 从隐藏链接获取work_id
+                    hidden_link = sec.query_selector('a[href*="/explore/"]')
+                    if not hidden_link:
+                        continue
+
+                    href = hidden_link.get_attribute('href') or ''
                     work_id = self._parse_work_id(href)
-                    if work_id and not any(w['id'] == work_id for w in works):
-                        title_elem = item.query_selector('.title, .desc, [class*="title"]')
-                        title = title_elem.inner_text() if title_elem else ''
+                    if not work_id or any(w['id'] == work_id for w in works):
+                        continue
 
-                        works.append({
-                            'id': work_id,
-                            'title': title.strip(),
-                            'url': f"{self.BASE_URL}/explore/{work_id}"
-                        })
+                    # 获取标题 - 在.footer .title或.title中
+                    title = ''
+                    title_elem = sec.query_selector('.title span, .footer .title span')
+                    if title_elem:
+                        title = title_elem.inner_text().strip()
 
-                        if len(works) >= self.max_works:
-                            break
+                    # 获取作者 - 在card-bottom-wrapper中
+                    author = ''
+                    # 作者通常是第一个链接的文本
+                    author_link = sec.query_selector('.card-bottom-wrapper a[href*="/user/"]')
+                    if author_link:
+                        author = author_link.inner_text().strip()
 
-                except Exception:
+                    # 获取点赞数
+                    likes = 0
+                    # 点赞数可能在底部区域
+                    like_text = sec.inner_text()
+                    # 尝试匹配数字后面跟着"赞"或心形图标
+
+                    works.append({
+                        'id': work_id,
+                        'title': title,
+                        'author': author,
+                        'like_count': likes,
+                        'url': f"{self.BASE_URL}/explore/{work_id}"
+                    })
+
+                    if len(works) >= self.max_works:
+                        break
+
+                except Exception as e:
+                    print(f"解析卡片失败: {e}")
                     continue
 
             # 滚动加载更多
@@ -146,10 +189,10 @@ class XHSCrawler:
         """
         url = f"{self.BASE_URL}/explore/{work_id}"
         print(f"正在爬取作品: {work_id}")
-        page.goto(url, wait_until='networkidle')
+        page.goto(url, wait_until='networkidle', timeout=60000)
 
-        # 等待页面加载
-        time.sleep(2)
+        # 等待页面加载 - 增加等待时间
+        time.sleep(4)
 
         comments = []
 
@@ -159,17 +202,26 @@ class XHSCrawler:
         last_count = 0
 
         while len(comments) < self.comments_per_work and scroll_times < max_scrolls:
-            # 解析评论 - 选择器需要根据实际页面调整
-            comment_elements = page.query_selector_all('[class*="comment"] [class*="content"], .comment-item .content')
+            # 解析评论 - 使用更精确的选择器
+            # 优先查找评论列表中的内容
+            comment_elements = page.query_selector_all(
+                '.comments-container [class*="content"], '
+                '[class*="commentList"] [class*="content"], '
+                '.comment-item [class*="content"], '
+                '[class*="parent-comment"] [class*="content"]'
+            )
 
             for elem in comment_elements:
                 try:
                     content = elem.inner_text().strip()
-                    if content and content not in [c['content'] for c in comments]:
-                        comments.append({
-                            'content': content,
-                            'work_id': work_id
-                        })
+                    # 过滤太短的内容和笔记正文
+                    if content and len(content) > 5 and content not in [c['content'] for c in comments]:
+                        # 排除笔记正文（通常包含话题标签）
+                        if not content.startswith('#') or len(content) < 100:
+                            comments.append({
+                                'content': content,
+                                'work_id': work_id
+                            })
 
                         if len(comments) >= self.comments_per_work:
                             break
@@ -228,6 +280,8 @@ class XHSCrawler:
                         all_data.append({
                             'work_id': work['id'],
                             'work_title': work['title'],
+                            'author': work.get('author', ''),
+                            'like_count': work.get('like_count', 0),
                             'comment': comment['content']
                         })
 
@@ -237,7 +291,8 @@ class XHSCrawler:
                                 task_id,
                                 work['id'],
                                 work['title'],
-                                '', 0
+                                work.get('author', ''),
+                                work.get('like_count', 0)
                             )
 
                     # 避免请求过快
@@ -253,8 +308,18 @@ class XHSCrawler:
 
             except Exception as e:
                 import traceback
+                import time as time_module
+                error_detail = traceback.format_exc()
                 print(f"爬取失败: {e}")
-                traceback.print_exc()  # 打印完整错误堆栈
+                print(error_detail)
+
+                # 写入错误日志
+                with open('crawler_error.log', 'a', encoding='utf-8') as f:
+                    f.write(f"\n=== {time_module.strftime('%Y-%m-%d %H:%M:%S')} ===\n")
+                    f.write(f"Keyword: {keyword}, Task ID: {task_id}\n")
+                    f.write(f"Error: {e}\n")
+                    f.write(f"Traceback:\n{error_detail}\n")
+
                 if self.db and task_id:
                     self.db.update_task_status(task_id, 'failed')
                 all_data = []
