@@ -109,8 +109,6 @@ def get_task(task_id):
 @app.route('/api/tasks/<int:task_id>/start', methods=['POST'])
 def start_task(task_id):
     """启动任务（爬取+分析）"""
-    print(f"[DEBUG] start_task called with task_id={task_id}")
-
     task = db.get_task(task_id)
     if not task:
         return jsonify({'success': False, 'error': '任务不存在'}), 404
@@ -122,14 +120,12 @@ def start_task(task_id):
     db.update_task_status(task_id, 'running')
 
     # 启动后台线程
-    print(f"[DEBUG] Creating thread for task {task_id}")
     thread = threading.Thread(
         target=run_task,
         args=(task_id,)
     )
     thread.daemon = True
     thread.start()
-    print(f"[DEBUG] Thread started for task {task_id}")
 
     return jsonify({'success': True})
 
@@ -351,4 +347,4 @@ def get_wordcloud_image(task_id, type):
 
 
 if __name__ == '__main__':
-    app.run(debug=False, host='0.0.0.0', port=5000, threaded=True)
+    app.run(debug=False, host='0.0.0.0', port=5001, threaded=True)
