@@ -155,6 +155,12 @@ async function loadTasks() {
 
         if (result.success) {
             renderTasks(result.data);
+
+            // 自动选择第一个任务
+            if (result.data && result.data.length > 0 && !currentTaskId) {
+                const firstTask = result.data[0];
+                selectTask(firstTask.id, firstTask.status);
+            }
         }
     } catch (error) {
         console.error('加载任务失败:', error);
@@ -208,7 +214,17 @@ function selectTask(taskId, status) {
 
     // 更新选中状态
     document.querySelectorAll('.task-card').forEach(card => card.classList.remove('active'));
-    event.currentTarget.classList.add('active');
+    if (event && event.currentTarget) {
+        event.currentTarget.classList.add('active');
+    } else {
+        // 自动选择时，通过taskId找到对应的卡片
+        const cards = document.querySelectorAll('.task-card');
+        cards.forEach(card => {
+            if (card.getAttribute('onclick').includes(`selectTask(${taskId}`)) {
+                card.classList.add('active');
+            }
+        });
+    }
 
     // 根据状态显示不同内容
     if (status === 'pending' || status === 'failed') {
