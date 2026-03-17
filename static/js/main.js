@@ -6,6 +6,7 @@ let allComments = [];
 let currentFilter = 'all';
 let currentPage = 1;
 let pageSize = 10;
+let searchKeyword = '';
 
 // 页面加载完成后初始化
 document.addEventListener('DOMContentLoaded', function() {
@@ -73,6 +74,21 @@ function initEventListeners() {
     document.getElementById('pageSize').addEventListener('change', function() {
         pageSize = parseInt(this.value);
         currentPage = 1; // 重置页码
+        renderComments();
+    });
+
+    // 评论搜索
+    document.getElementById('commentSearch').addEventListener('input', function() {
+        searchKeyword = this.value.trim().toLowerCase();
+        currentPage = 1;
+        renderComments();
+    });
+
+    // 清除搜索
+    document.getElementById('clearSearch').addEventListener('click', function() {
+        document.getElementById('commentSearch').value = '';
+        searchKeyword = '';
+        currentPage = 1;
         renderComments();
     });
 }
@@ -317,10 +333,21 @@ function renderComments() {
     const tbody = document.getElementById('commentsBody');
 
     let filtered = allComments;
+
+    // 情感分类筛选
     if (currentFilter === '好评') {
-        filtered = allComments.filter(c => c.sentiment === '好评');
+        filtered = filtered.filter(c => c.sentiment === '好评');
     } else if (currentFilter === '差评') {
-        filtered = allComments.filter(c => c.sentiment === '差评');
+        filtered = filtered.filter(c => c.sentiment === '差评');
+    }
+
+    // 搜索过滤
+    if (searchKeyword) {
+        filtered = filtered.filter(c => {
+            const content = (c.comment || c.content || '').toLowerCase();
+            const keywords = (c.keywords || '').toLowerCase();
+            return content.includes(searchKeyword) || keywords.includes(searchKeyword);
+        });
     }
 
     // 更新筛选计数

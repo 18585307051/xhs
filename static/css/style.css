@@ -444,9 +444,41 @@ section h3 {
 }
 
 .filter-count {
-    margin-left: auto;
+    margin-left: 10px;
     font-size: 12px;
     color: #888;
+}
+
+.search-box {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.search-box input {
+    padding: 5px 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 13px;
+    width: 180px;
+    transition: border-color 0.2s;
+}
+
+.search-box input:focus {
+    outline: none;
+    border-color: #ff6b6b;
+}
+
+.search-box .btn {
+    padding: 5px 8px;
+    background: #f0f0f0;
+    border: 1px solid #ddd;
+    color: #666;
+}
+
+.search-box .btn:hover {
+    background: #e0e0e0;
 }
 
 .comments-table {
