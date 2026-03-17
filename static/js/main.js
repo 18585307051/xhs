@@ -1,35 +1,94 @@
-// 小红书评论分析系统 - 前端脚本
+// ���红书评论分析系统 - 前端脚本
 
 let currentTaskId = null;
 let progressInterval = null;
 let allComments = [];
 let currentFilter = 'all';
+let currentPage = 1;
+let pageSize = 10;
 
 // 页面加载完成后初始化
 document.addEventListener('DOMContentLoaded', function() {
+    initSidebar();
     loadTasks();
     initEventListeners();
 });
 
+// 初始化侧边栏
+function initSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const mainContent = document.getElementById('mainContent');
+    const toggleBtn = document.getElementById('sidebarToggle');
+
+    // 创建展开按钮
+    const expandBtn = document.createElement('button');
+    expandBtn.className = 'sidebar-expand-btn';
+    expandBtn.innerHTML = '▶';
+    expandBtn.title = '展开任务列表';
+    document.body.appendChild(expandBtn);
+
+    // 收起按钮点击
+    toggleBtn.addEventListener('click', function() {
+        sidebar.classList.add('collapsed');
+        mainContent.classList.add('expanded');
+        expandBtn.classList.add('show');
+        toggleBtn.innerHTML = '▶';
+    });
+
+    // 展开按钮点击
+    expandBtn.addEventListener('click', function() {
+        sidebar.classList.remove('collapsed');
+        mainContent.classList.remove('expanded');
+        expandBtn.classList.remove('show');
+        toggleBtn.innerHTML = '◀';
+    });
+}
+
 // 初始化事件监听
 function initEventListeners() {
+    // 新建任务按钮
+    document.getElementById('newTaskBtn').addEventListener('click', showCreateForm);
+
+    // 取消按钮
+    document.getElementById('cancelTaskBtn').addEventListener('click', hideCreateForm);
+
     // 创建任务表单
     document.getElementById('taskForm').addEventListener('submit', handleCreateTask);
 
     // 导出按钮
     document.getElementById('exportExcel').addEventListener('click', () => exportFile('excel'));
-    document.getElementById('exportPositiveImg').addEventListener('click', () => exportFile('positive'));
-    document.getElementById('exportNegativeImg').addEventListener('click', () => exportFile('negative'));
 
     // 筛选按钮
     document.querySelectorAll('.filter-bar button').forEach(btn => {
         btn.addEventListener('click', function() {
             currentFilter = this.dataset.filter;
+            currentPage = 1; // 重置页码
             document.querySelectorAll('.filter-bar button').forEach(b => b.classList.remove('active'));
             this.classList.add('active');
             renderComments();
         });
     });
+
+    // 每页显示数量选择
+    document.getElementById('pageSize').addEventListener('change', function() {
+        pageSize = parseInt(this.value);
+        currentPage = 1; // 重置页码
+        renderComments();
+    });
+}
+
+// 显示创建任务表单
+function showCreateForm() {
+    document.getElementById('createTaskSection').style.display = 'block';
+    document.getElementById('taskProgressSection').style.display = 'none';
+    document.getElementById('resultsSection').style.display = 'none';
+    document.getElementById('keyword').focus();
+}
+
+// 隐藏创建任务表单
+function hideCreateForm() {
+    document.getElementById('createTaskSection').style.display = 'none';
+    document.getElementById('keyword').value = '';
 }
 
 // 加载任务列表
@@ -51,26 +110,41 @@ function renderTasks(tasks) {
     const container = document.getElementById('taskList');
 
     if (!tasks || tasks.length === 0) {
-        container.innerHTML = '<p class="empty-message">暂无任务，请创建新任务</p>';
+        container.innerHTML = '<p style="color:#999;text-align:center;padding:20px;">暂无任务</p>';
         return;
     }
 
+    // 按时间倒序排列
+    tasks.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
     container.innerHTML = tasks.map(task => `
-        <div class="task-card ${task.status}">
-            <div class="task-info">
-                <h3>${escapeHtml(task.keyword)}</h3>
-                <p>状态: ${getStatusText(task.status)} | 创建时间: ${formatTime(task.created_at)}</p>
-            </div>
-            <div class="task-actions">
-                ${task.status === 'pending' || task.status === 'failed' ?
-                    `<button class="btn btn-primary btn-sm" onclick="startTask(${task.id})">启动</button>` : ''}
-                ${task.status === 'completed' ?
-                    `<button class="btn btn-success btn-sm" onclick="viewResults(${task.id})">查看结果</button>` : ''}
-                ${task.status === 'running' ?
-                    `<button class="btn btn-sm" onclick="viewProgress(${task.id})">查看进度</button>` : ''}
+        <div class="task-card ${task.status} ${currentTaskId === task.id ? 'active' : ''}"
+             onclick="selectTask(${task.id}, '${task.status}')">
+            <div class="task-title">${escapeHtml(task.keyword)}</div>
+            <div class="task-meta">
+                <span>${task.comments_per_work || 0}评/作品</span>
+                <span class="task-status ${task.status}">${getStatusText(task.status)}</span>
             </div>
         </div>
     `).join('');
+}
+
+// 选择任务
+function selectTask(taskId, status) {
+    currentTaskId = taskId;
+
+    // 更新选中状态
+    document.querySelectorAll('.task-card').forEach(card => card.classList.remove('active'));
+    event.currentTarget.classList.add('active');
+
+    // 根据状态显示不同内容
+    if (status === 'pending' || status === 'failed') {
+        startTask(taskId);
+    } else if (status === 'running' || status === 'analyzing' || status === 'generating') {
+        viewProgress(taskId);
+    } else if (status === 'completed') {
+        viewResults(taskId);
+    }
 }
 
 // 创建任务
@@ -78,8 +152,8 @@ async function handleCreateTask(e) {
     e.preventDefault();
 
     const keyword = document.getElementById('keyword').value.trim();
-    const maxWorks = parseInt(document.getElementById('maxWorks').value) || 200;
-    const commentsPerWork = parseInt(document.getElementById('commentsPerWork').value) || 50;
+    const maxWorks = parseInt(document.getElementById('maxWorks').value) || 20;
+    const commentsPerWork = parseInt(document.getElementById('commentsPerWork').value) || 10;
 
     if (!keyword) {
         alert('请输入搜索关键词');
@@ -103,11 +177,12 @@ async function handleCreateTask(e) {
 
         const taskId = createResult.data.task_id;
 
-        // 立即启动任务
-        await startTask(taskId);
+        // 隐藏表单
+        hideCreateForm();
 
-        // 清空表单
-        document.getElementById('keyword').value = '';
+        // 刷新任务列表并启动任务
+        await loadTasks();
+        await startTask(taskId);
 
     } catch (error) {
         console.error('创建任务失败:', error);
@@ -136,8 +211,9 @@ async function startTask(taskId) {
 function viewProgress(taskId) {
     currentTaskId = taskId;
 
-    document.getElementById('progressSection').style.display = 'block';
+    document.getElementById('createTaskSection').style.display = 'none';
     document.getElementById('resultsSection').style.display = 'none';
+    document.getElementById('taskProgressSection').style.display = 'block';
 
     // 开始轮询进度
     if (progressInterval) {
@@ -159,11 +235,13 @@ async function fetchProgress(taskId) {
         const task = result.data;
 
         // 更新进度显示
-        document.getElementById('progressStatus').textContent = getStatusText(task.status);
-        document.getElementById('progressText').textContent = `${task.current || 0}/${task.total || 0}`;
-        document.getElementById('progressMessage').textContent = task.message || '';
+        document.getElementById('progressStatus').textContent = '状态: ' + getStatusText(task.status);
+        document.getElementById('progressCount').textContent = `${task.completed_works || 0}/${task.total_works || 0}`;
+        document.getElementById('progressMessage').textContent = task.message || '处理中...';
 
-        const percentage = task.total > 0 ? (task.current / task.total * 100) : 0;
+        const total = task.total_works || task.max_works || 1;
+        const current = task.completed_works || 0;
+        const percentage = total > 0 ? (current / total * 100) : 0;
         document.getElementById('progressFill').style.width = percentage + '%';
 
         // 如果任务完成或失败，停止轮询
@@ -174,7 +252,7 @@ async function fetchProgress(taskId) {
         } else if (task.status === 'failed') {
             clearInterval(progressInterval);
             loadTasks();
-            alert('任务失败: ' + (task.message || '未知错误'));
+            document.getElementById('progressMessage').textContent = '任务失败: ' + (task.message || '未知错误');
         }
 
     } catch (error) {
@@ -186,7 +264,8 @@ async function fetchProgress(taskId) {
 async function viewResults(taskId) {
     currentTaskId = taskId;
 
-    document.getElementById('progressSection').style.display = 'none';
+    document.getElementById('createTaskSection').style.display = 'none';
+    document.getElementById('taskProgressSection').style.display = 'none';
     document.getElementById('resultsSection').style.display = 'block';
 
     try {
@@ -194,25 +273,38 @@ async function viewResults(taskId) {
         const result = await response.json();
 
         if (!result.success) {
-            alert('获取结果失败');
+            alert('获取结果失败: ' + (result.error || '未知错误'));
             return;
         }
 
         const data = result.data;
 
+        // 安全获取统计数据
+        const stats = data.statistics || { total: 0, positive: 0, negative: 0, positive_rate: '0%' };
+
         // 更新统计
-        document.getElementById('statTotal').textContent = data.statistics.total;
-        document.getElementById('statPositive').textContent = data.statistics.positive;
-        document.getElementById('statNegative').textContent = data.statistics.negative;
-        document.getElementById('statPositiveRate').textContent = data.statistics.positive_rate;
+        document.getElementById('statTotal').textContent = stats.total;
+        document.getElementById('statPositive').textContent = stats.positive;
+        document.getElementById('statNegative').textContent = stats.negative;
+        document.getElementById('statPositiveRate').textContent = stats.positive_rate;
 
         // 存储评论并渲染
         allComments = data.comments || [];
         renderComments();
 
-        // 渲染词云
-        renderWordcloud('positiveWordcloud', data.wordcloud.positive, '#28a745');
-        renderWordcloud('negativeWordcloud', data.wordcloud.negative, '#dc3545');
+        // 根据统计数据决定是否显示词云
+        const wordcloudContainer = document.querySelector('.wordcloud-container');
+        const wordcloudData = data.wordcloud || { positive: [], negative: [] };
+
+        if (stats.positive === 0 && stats.negative === 0) {
+            // 没有好评和差评，隐藏词云
+            wordcloudContainer.style.display = 'none';
+        } else {
+            // 有数据，显示词云
+            wordcloudContainer.style.display = 'grid';
+            renderWordcloud('positiveWordcloud', wordcloudData.positive || [], '#28a745');
+            renderWordcloud('negativeWordcloud', wordcloudData.negative || [], '#dc3545');
+        }
 
     } catch (error) {
         console.error('获取结果失败:', error);
@@ -231,7 +323,25 @@ function renderComments() {
         filtered = allComments.filter(c => c.sentiment === '差评');
     }
 
-    tbody.innerHTML = filtered.map(comment => `
+    // 更新筛选计数
+    document.getElementById('filterCount').textContent = `共 ${filtered.length} 条`;
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#999;">暂无数据</td></tr>';
+        document.getElementById('pagination').innerHTML = '';
+        return;
+    }
+
+    // 计算分页
+    const totalPages = Math.ceil(filtered.length / pageSize);
+    if (currentPage > totalPages) {
+        currentPage = totalPages;
+    }
+    const startIndex = (currentPage - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    const pageData = filtered.slice(startIndex, endIndex);
+
+    tbody.innerHTML = pageData.map(comment => `
         <tr>
             <td>${escapeHtml(comment.comment || comment.content || '')}</td>
             <td>${escapeHtml(comment.keywords || '')}</td>
@@ -242,6 +352,64 @@ function renderComments() {
             </td>
         </tr>
     `).join('');
+
+    // 渲染分页
+    renderPagination(totalPages);
+}
+
+// 渲染分页控件
+function renderPagination(totalPages) {
+    const pagination = document.getElementById('pagination');
+
+    if (totalPages <= 1) {
+        pagination.innerHTML = '';
+        return;
+    }
+
+    let html = '';
+
+    // 上一页
+    html += `<button class="page-btn" onclick="goToPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>上一页</button>`;
+
+    // 页码
+    const maxVisiblePages = 5;
+    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+
+    if (endPage - startPage < maxVisiblePages - 1) {
+        startPage = Math.max(1, endPage - maxVisiblePages + 1);
+    }
+
+    if (startPage > 1) {
+        html += `<button class="page-btn" onclick="goToPage(1)">1</button>`;
+        if (startPage > 2) {
+            html += `<span class="page-ellipsis">...</span>`;
+        }
+    }
+
+    for (let i = startPage; i <= endPage; i++) {
+        html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+    }
+
+    if (endPage < totalPages) {
+        if (endPage < totalPages - 1) {
+            html += `<span class="page-ellipsis">...</span>`;
+        }
+        html += `<button class="page-btn" onclick="goToPage(${totalPages})">${totalPages}</button>`;
+    }
+
+    // 下一页
+    html += `<button class="page-btn" onclick="goToPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>下一页</button>`;
+
+    pagination.innerHTML = html;
+}
+
+// 跳转到指定页
+function goToPage(page) {
+    currentPage = page;
+    renderComments();
+    // 滚动到评论区域
+    document.querySelector('.comments-section').scrollIntoView({ behavior: 'smooth' });
 }
 
 // 渲染词云

@@ -9,14 +9,27 @@
     <script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js"></script>
 </head>
 <body>
-    <div class="container">
+    <!-- 左侧任务栏 -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h3>📋 任务列表</h3>
+            <button class="sidebar-toggle" id="sidebarToggle" title="收起">◀</button>
+        </div>
+        <div class="sidebar-content">
+            <button class="btn btn-primary" id="newTaskBtn" style="width:100%; margin-bottom:15px;">+ 新建任务</button>
+            <div id="taskList"></div>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="main-content" id="mainContent">
         <header>
             <h1>小红书评论分析系统</h1>
             <p class="subtitle">搜索关键词 → 爬取评论 → 情感分析 → 词云展示</p>
         </header>
 
         <!-- 创建任务区域 -->
-        <section class="create-task">
+        <section class="create-task" id="createTaskSection" style="display:none;">
             <h2>创建分析任务</h2>
             <form id="taskForm">
                 <div class="form-group">
@@ -26,41 +39,38 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label for="maxWorks">最大作品数:</label>
-                        <input type="number" id="maxWorks" name="maxWorks" value="200" min="1" max="500">
+                        <input type="number" id="maxWorks" name="maxWorks" value="20" min="1" max="200">
                     </div>
                     <div class="form-group">
                         <label for="commentsPerWork">每作品评论数:</label>
-                        <input type="number" id="commentsPerWork" name="commentsPerWork" value="50" min="1" max="200">
+                        <input type="number" id="commentsPerWork" name="commentsPerWork" value="10" min="1" max="100">
                     </div>
                 </div>
-                <button type="submit" class="btn btn-primary">创建任务</button>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">创建任务</button>
+                    <button type="button" class="btn" id="cancelTaskBtn">取消</button>
+                </div>
             </form>
         </section>
 
-        <!-- 任务列表 -->
-        <section class="task-list">
-            <h2>任务列表</h2>
-            <div id="taskList"></div>
-        </section>
-
-        <!-- 任务进度 -->
-        <section class="task-progress" id="progressSection" style="display: none;">
+        <!-- 任务进度区域 -->
+        <section class="task-progress" id="taskProgressSection" style="display:none;">
             <h2>任务进度</h2>
             <div class="progress-info">
-                <span id="progressStatus">准备中...</span>
-                <span id="progressText">0/0</span>
+                <span id="progressStatus">状态: 就绪</span>
+                <span id="progressCount">0/0</span>
             </div>
             <div class="progress-bar">
                 <div class="progress-fill" id="progressFill"></div>
             </div>
-            <p id="progressMessage"></p>
+            <p id="progressMessage">等待开始...</p>
         </section>
 
-        <!-- 结果展示 -->
-        <section class="results" id="resultsSection" style="display: none;">
+        <!-- 结果展示区域 -->
+        <section class="results-section" id="resultsSection" style="display:none;">
             <h2>分析结果</h2>
 
-            <!-- 统计信息 -->
+            <!-- 统计卡片 -->
             <div class="statistics">
                 <div class="stat-card">
                     <span class="stat-value" id="statTotal">0</span>
@@ -84,28 +94,38 @@
             <div class="wordcloud-container">
                 <div class="wordcloud-section">
                     <h3>好评词云</h3>
-                    <div id="positiveWordcloud" class="wordcloud"></div>
+                    <div class="wordcloud" id="positiveWordcloud"></div>
                 </div>
                 <div class="wordcloud-section">
                     <h3>差评词云</h3>
-                    <div id="negativeWordcloud" class="wordcloud"></div>
+                    <div class="wordcloud" id="negativeWordcloud"></div>
                 </div>
             </div>
 
             <!-- 导出按钮 -->
             <div class="export-buttons">
-                <button class="btn btn-success" id="exportExcel">导出Excel</button>
-                <button class="btn btn-info" id="exportPositiveImg">下载好评词云</button>
-                <button class="btn btn-info" id="exportNegativeImg">下载差评词云</button>
+                <button class="btn btn-success" id="exportExcel">📥 导出Excel</button>
             </div>
 
             <!-- 评论列表 -->
             <div class="comments-section">
-                <h3>评论列表</h3>
+                <div class="comments-header">
+                    <h3>评论列表</h3>
+                    <div class="page-size-selector">
+                        <label>每页显示:</label>
+                        <select id="pageSize">
+                            <option value="10">10条</option>
+                            <option value="20">20条</option>
+                            <option value="50">50条</option>
+                            <option value="100">100条</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="filter-bar">
                     <button class="btn btn-sm" data-filter="all">全部</button>
                     <button class="btn btn-sm btn-positive" data-filter="好评">好评</button>
                     <button class="btn btn-sm btn-negative" data-filter="差评">差评</button>
+                    <span class="filter-count" id="filterCount"></span>
                 </div>
                 <table class="comments-table">
                     <thead>
@@ -117,9 +137,11 @@
                     </thead>
                     <tbody id="commentsBody"></tbody>
                 </table>
+                <!-- 分页控件 -->
+                <div class="pagination" id="pagination"></div>
             </div>
         </section>
-    </div>
+    </main>
 
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
