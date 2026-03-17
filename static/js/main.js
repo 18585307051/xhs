@@ -3,10 +3,12 @@
 let currentTaskId = null;
 let progressInterval = null;
 let allComments = [];
+let allTasks = [];
 let currentFilter = 'all';
 let currentPage = 1;
 let pageSize = 10;
 let searchKeyword = '';
+let taskSearchKeyword = '';
 
 // 页面加载完成后初始化
 document.addEventListener('DOMContentLoaded', function() {
@@ -20,6 +22,7 @@ function initSidebar() {
     const sidebar = document.getElementById('sidebar');
     const mainContent = document.getElementById('mainContent');
     const toggleBtn = document.getElementById('sidebarToggle');
+    const resizeHandle = document.getElementById('sidebarResizeHandle');
 
     // 创建展开按钮
     const expandBtn = document.createElement('button');
@@ -42,6 +45,37 @@ function initSidebar() {
         mainContent.classList.remove('expanded');
         expandBtn.classList.remove('show');
         toggleBtn.innerHTML = '◀';
+    });
+
+    // 拖拽缩放功能
+    let isResizing = false;
+    const minWidth = 200;
+    const maxWidth = 500;
+
+    resizeHandle.addEventListener('mousedown', function(e) {
+        isResizing = true;
+        resizeHandle.classList.add('resizing');
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+        e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', function(e) {
+        if (!isResizing) return;
+
+        const newWidth = e.clientX;
+        if (newWidth >= minWidth && newWidth <= maxWidth) {
+            sidebar.style.width = newWidth + 'px';
+        }
+    });
+
+    document.addEventListener('mouseup', function() {
+        if (isResizing) {
+            isResizing = false;
+            resizeHandle.classList.remove('resizing');
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+        }
     });
 }
 
@@ -91,6 +125,12 @@ function initEventListeners() {
         currentPage = 1;
         renderComments();
     });
+
+    // 任务搜索
+    document.getElementById('taskSearch').addEventListener('input', function() {
+        taskSearchKeyword = this.value.trim().toLowerCase();
+        renderTasks(allTasks);
+    });
 }
 
 // 显示创建任务表单
@@ -124,6 +164,7 @@ async function loadTasks() {
 // 渲染任务列表
 function renderTasks(tasks) {
     const container = document.getElementById('taskList');
+    allTasks = tasks; // 保存所有任务用于搜索
 
     if (!tasks || tasks.length === 0) {
         container.innerHTML = '<p style="color:#999;text-align:center;padding:20px;">暂无任务</p>';
@@ -133,13 +174,29 @@ function renderTasks(tasks) {
     // 按时间倒序排列
     tasks.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-    container.innerHTML = tasks.map(task => `
+    // 搜索过滤
+    let filteredTasks = tasks;
+    if (taskSearchKeyword) {
+        filteredTasks = tasks.filter(task =>
+            task.keyword.toLowerCase().includes(taskSearchKeyword)
+        );
+    }
+
+    if (filteredTasks.length === 0) {
+        container.innerHTML = '<p style="color:#999;text-align:center;padding:20px;">未找到匹配的任务</p>';
+        return;
+    }
+
+    container.innerHTML = filteredTasks.map(task => `
         <div class="task-card ${task.status} ${currentTaskId === task.id ? 'active' : ''}"
              onclick="selectTask(${task.id}, '${task.status}')">
             <div class="task-title">${escapeHtml(task.keyword)}</div>
             <div class="task-meta">
                 <span>${task.comments_per_work || 0}评/作品</span>
                 <span class="task-status ${task.status}">${getStatusText(task.status)}</span>
+            </div>
+            <div class="task-actions" onclick="event.stopPropagation()">
+                <button class="btn-delete" onclick="deleteTask(${task.id}, '${escapeHtml(task.keyword)}')">删除</button>
             </div>
         </div>
     `).join('');
@@ -502,6 +559,36 @@ function exportFile(type) {
     }
 
     window.open(url, '_blank');
+}
+
+// 删除任务
+async function deleteTask(taskId, keyword) {
+    if (!confirm(`确定删除任务"${keyword}"吗？\n此操作将删除该任务的所有数据，不可恢复。`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/tasks/${taskId}`, {
+            method: 'DELETE'
+        });
+        const result = await response.json();
+
+        if (result.success) {
+            // 如果删除的是当前任务，清除显示
+            if (currentTaskId === taskId) {
+                currentTaskId = null;
+                document.getElementById('resultsSection').style.display = 'none';
+                document.getElementById('taskProgressSection').style.display = 'none';
+            }
+            // 刷新任务列表
+            loadTasks();
+        } else {
+            alert('删除失败: ' + (result.error || '未知错误'));
+        }
+    } catch (error) {
+        console.error('删除任务失败:', error);
+        alert('删除失败');
+    }
 }
 
 // 工具函数

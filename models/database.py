@@ -376,3 +376,28 @@ class Database:
                 'sentiment': row['sentiment']
             })
         return result
+
+    def delete_task(self, task_id: int) -> bool:
+        """删除任务及其关联数据"""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        try:
+            # 删除评论
+            cursor.execute('''
+                DELETE FROM comments WHERE work_id IN
+                (SELECT id FROM works WHERE task_id = ?)
+            ''', (task_id,))
+
+            # 删除作品
+            cursor.execute('DELETE FROM works WHERE task_id = ?', (task_id,))
+
+            # 删除任务
+            cursor.execute('DELETE FROM search_tasks WHERE id = ?', (task_id,))
+
+            conn.commit()
+            return True
+        except Exception as e:
+            conn.rollback()
+            return False
+        finally:
+            conn.close()

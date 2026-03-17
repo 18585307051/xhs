@@ -431,6 +431,30 @@ def get_wordcloud_image(task_id, type):
     return send_file(image_path)
 
 
+@app.route('/api/tasks/<int:task_id>', methods=['DELETE'])
+def delete_task(task_id):
+    """删除任务"""
+    task_logger.info(f"API: 删除任务请求 | task_id={task_id}")
+
+    task = db.get_task(task_id)
+    if not task:
+        task_logger.warning(f"API: 任务不存在 | task_id={task_id}")
+        return jsonify({'success': False, 'error': '任务不存在'}), 404
+
+    # 不允许删除运行中的任务
+    if task['status'] in ['running', 'crawling', 'analyzing', 'generating']:
+        task_logger.warning(f"API: 任务运行中，无法删除 | task_id={task_id} | status={task['status']}")
+        return jsonify({'success': False, 'error': '任务运行中，无法删除'}), 400
+
+    success = db.delete_task(task_id)
+    if success:
+        task_logger.info(f"API: 任务删除成功 | task_id={task_id}")
+        return jsonify({'success': True})
+    else:
+        task_logger.error(f"API: 任务删除失败 | task_id={task_id}")
+        return jsonify({'success': False, 'error': '删除失败'}), 500
+
+
 if __name__ == '__main__':
     task_logger.info("Flask服务器启动 | port=5001")
     app.run(debug=False, host='0.0.0.0', port=5001, threaded=True)

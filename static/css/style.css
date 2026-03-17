@@ -20,7 +20,8 @@ body {
 /* ============ 左侧任务栏 ============ */
 .sidebar {
     width: 260px;
-    min-width: 260px;
+    min-width: 200px;
+    max-width: 500px;
     height: 100vh;
     background: #fff;
     display: flex;
@@ -28,6 +29,7 @@ body {
     border-right: 1px solid #e0e0e0;
     transition: width 0.3s ease, min-width 0.3s ease;
     overflow: hidden;
+    position: relative;
 }
 
 .sidebar.collapsed {
@@ -103,6 +105,23 @@ body {
 
 .sidebar-expand-btn.show {
     display: flex;
+}
+
+/* 侧边栏拖拽手柄 */
+.sidebar-resize-handle {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    cursor: col-resize;
+    background: transparent;
+    z-index: 10;
+}
+
+.sidebar-resize-handle:hover,
+.sidebar-resize-handle.resizing {
+    background: #ff6b6b;
 }
 
 /* ============ 右侧主内容区 ============ */
@@ -319,6 +338,45 @@ section h3 {
 .task-card .task-status.completed { background: #d4edda; color: #155724; }
 .task-card .task-status.running { background: #cce5ff; color: #004085; }
 .task-card .task-status.failed { background: #f8d7da; color: #721c24; }
+
+.task-card .task-actions {
+    margin-top: 8px;
+    display: flex;
+    gap: 5px;
+}
+
+.task-card .task-actions .btn-delete {
+    padding: 3px 8px;
+    font-size: 11px;
+    background: #fff;
+    border: 1px solid #dc3545;
+    color: #dc3545;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.task-card .task-actions .btn-delete:hover {
+    background: #dc3545;
+    color: #fff;
+}
+
+/* 任务搜索框 */
+.task-search-box {
+    margin-bottom: 12px;
+}
+
+.task-search-box input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+.task-search-box input:focus {
+    outline: none;
+    border-color: #ff6b6b;
+}
 
 /* ============ 进度条 ============ */
 .progress-info {
