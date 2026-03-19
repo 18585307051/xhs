@@ -51,12 +51,13 @@ class WordCloudGenerator:
 
         return positive_freq, negative_freq
 
-    def generate_echarts_data(self, word_freq: Dict[str, int]) -> List[Dict]:
+    def generate_echarts_data(self, word_freq: Dict[str, int], top_n: int = 50) -> List[Dict]:
         """
         生成ECharts词云格式数据
 
         Args:
             word_freq: 词频字典 {'word': count, ...}
+            top_n: 只取前N个词，默认50
 
         Returns:
             ECharts格式数据 [{'name': 'word', 'value': count}, ...]
@@ -64,11 +65,36 @@ class WordCloudGenerator:
         if not word_freq:
             return []
 
+        sorted_words = sorted(word_freq.items(),
+                              key=lambda x: x[1],
+                              reverse=True)[:top_n]
+
         return [
             {'name': word, 'value': count}
-            for word, count in sorted(word_freq.items(),
-                                       key=lambda x: x[1],
-                                       reverse=True)
+            for word, count in sorted_words
+        ]
+
+    def generate_freq_table(self, word_freq: Dict[str, int], top_n: int = 100) -> List[Dict]:
+        """
+        生成词频表格数据
+
+        Args:
+            word_freq: 词频字典 {'word': count, ...}
+            top_n: 只取前N个词，默认100
+
+        Returns:
+            表格格式数据 [{'rank': 1, 'word': 'xxx', 'count': 10}, ...]
+        """
+        if not word_freq:
+            return []
+
+        sorted_words = sorted(word_freq.items(),
+                              key=lambda x: x[1],
+                              reverse=True)[:top_n]
+
+        return [
+            {'rank': idx + 1, 'word': word, 'count': count}
+            for idx, (word, count) in enumerate(sorted_words)
         ]
 
     def generate_image(self, word_freq: Dict[str, int], output_path: str,

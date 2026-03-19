@@ -381,24 +381,53 @@ async function viewResults(taskId) {
         allComments = data.comments || [];
         renderComments();
 
-        // 根据统计数据决定是否显示词云
+        // 根据统计数据决定是否显示词云和词频表格
         const wordcloudContainer = document.querySelector('.wordcloud-container');
+        const freqTableContainer = document.getElementById('freqTableContainer');
         const wordcloudData = data.wordcloud || { positive: [], negative: [] };
+        const freqTableData = data.freq_table || { positive: [], negative: [] };
 
         if (stats.positive === 0 && stats.negative === 0) {
-            // 没有好评和差评，隐藏词云
+            // 没有好评和差评，隐藏词云和词频表格
             wordcloudContainer.style.display = 'none';
+            if (freqTableContainer) freqTableContainer.style.display = 'none';
         } else {
-            // 有数据，显示词云
+            // 有数据，显示词云（只显示前100个词）
             wordcloudContainer.style.display = 'grid';
-            renderWordcloud('positiveWordcloud', wordcloudData.positive || [], '#28a745');
-            renderWordcloud('negativeWordcloud', wordcloudData.negative || [], '#dc3545');
+            renderWordcloud('positiveWordcloud', (wordcloudData.positive || []).slice(0, 100), '#28a745');
+            renderWordcloud('negativeWordcloud', (wordcloudData.negative || []).slice(0, 100), '#dc3545');
+
+            // 显示词频表格
+            if (freqTableContainer) {
+                freqTableContainer.style.display = 'grid';
+                renderFreqTable('positiveFreqBody', freqTableData.positive || []);
+                renderFreqTable('negativeFreqBody', freqTableData.negative || []);
+            }
         }
 
     } catch (error) {
         console.error('获取结果失败:', error);
         alert('获取结果失败');
     }
+}
+
+// 渲染词频表格
+function renderFreqTable(tbodyId, data) {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+
+    if (!data || data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#999;">暂无数据</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = data.map(item => `
+        <tr>
+            <td>${item.rank}</td>
+            <td>${escapeHtml(item.word)}</td>
+            <td>${item.count}</td>
+        </tr>
+    `).join('');
 }
 
 // 渲染评论

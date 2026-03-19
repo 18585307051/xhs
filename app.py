@@ -355,9 +355,13 @@ def get_results(task_id):
     services = get_services()
     positive_freq, negative_freq = services['wordcloud_generator'].generate_word_freq(comments)
 
-    # ECharts数据
-    positive_echarts = services['wordcloud_generator'].generate_echarts_data(positive_freq)
-    negative_echarts = services['wordcloud_generator'].generate_echarts_data(negative_freq)
+    # ECharts数据（限制前100）
+    positive_echarts = services['wordcloud_generator'].generate_echarts_data(positive_freq, top_n=100)
+    negative_echarts = services['wordcloud_generator'].generate_echarts_data(negative_freq, top_n=100)
+
+    # 词频表格数据
+    positive_table = services['wordcloud_generator'].generate_freq_table(positive_freq, top_n=100)
+    negative_table = services['wordcloud_generator'].generate_freq_table(negative_freq, top_n=100)
 
     elapsed = time.time() - start_time
     task_logger.debug(f"API: 结果返回 | task_id={task_id} | 耗时: {elapsed:.3f}秒")
@@ -378,6 +382,10 @@ def get_results(task_id):
             'wordcloud': {
                 'positive': positive_echarts,
                 'negative': negative_echarts
+            },
+            'freq_table': {
+                'positive': positive_table,
+                'negative': negative_table
             }
         }
     })
