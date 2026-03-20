@@ -13,7 +13,7 @@ class XHSCrawler:
 
     BASE_URL = "https://www.xiaohongshu.com"
 
-    def __init__(self, cookie: str, max_works: int = 200,
+    def __init__(self, cookie: str, max_works: int = 50,
                  comments_per_work: int = 50, headless: bool = True,
                  db: Database = None, task_id: int = None):
         """
