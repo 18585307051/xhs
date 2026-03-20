@@ -211,10 +211,7 @@ function renderTasks(tasks) {
                 <span class="task-status ${task.status}">${getStatusText(task.status)}</span>
             </div>
             <div class="task-actions" onclick="event.stopPropagation()">
-                ${task.status === 'failed' ?
-                    `<button class="btn-retry" onclick="retryTask(${task.id}, '${escapeHtml(task.keyword)}')">重新开始</button>` :
-                    `<button class="btn-delete" onclick="deleteTask(${task.id}, '${escapeHtml(task.keyword)}')">删除</button>`
-                }
+                <button class="btn-delete" onclick="deleteTask(${task.id}, '${escapeHtml(task.keyword)}')">删除</button>
             </div>
         </div>
     `).join('');
