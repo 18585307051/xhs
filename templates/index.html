@@ -28,8 +28,13 @@
     <!-- 主内容区 -->
     <main class="main-content" id="mainContent">
         <header>
-            <h1>小红书评论分析系统</h1>
-            <p class="subtitle">搜索关键词 → 爬取评论 → 情感分析 → 词云展示</p>
+            <div class="header-row">
+                <div>
+                    <h1>小红书评论分析系统</h1>
+                    <p class="subtitle">搜索关键词 → 爬取评论 → 情感分析 → 词云展示</p>
+                </div>
+                <button type="button" class="settings-btn" id="settingsBtn" title="大模型设置">⚙️ 大模型设置</button>
+            </div>
         </header>
 
         <!-- 创建任务区域 -->
@@ -180,6 +185,34 @@
             </div>
         </section>
     </main>
+
+    <!-- 大模型设置弹窗 -->
+    <div class="modal-overlay" id="settingsModal" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>⚙️ 大模型设置</h2>
+                <button type="button" class="modal-close" id="settingsClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="apiBase">API Base URL:</label>
+                    <input type="text" id="apiBase" placeholder="http://127.0.0.1:8045/v1">
+                </div>
+                <div class="form-group">
+                    <label for="apiKey">API Key:</label>
+                    <input type="text" id="apiKey" placeholder="sk-xxx">
+                </div>
+                <div class="form-group">
+                    <label for="modelName">模型名称:</label>
+                    <input type="text" id="modelName" placeholder="gemini-3-flash">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="settingsCancel">取消</button>
+                <button type="button" class="btn btn-primary" id="settingsSave">保存</button>
+            </div>
+        </div>
+    </div>
 
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>

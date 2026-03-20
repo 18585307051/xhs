@@ -131,6 +131,15 @@ function initEventListeners() {
         taskSearchKeyword = this.value.trim().toLowerCase();
         renderTasks(allTasks);
     });
+
+    // 大模型设置按钮
+    document.getElementById('settingsBtn').addEventListener('click', openSettingsModal);
+    document.getElementById('settingsClose').addEventListener('click', closeSettingsModal);
+    document.getElementById('settingsCancel').addEventListener('click', closeSettingsModal);
+    document.getElementById('settingsSave').addEventListener('click', saveSettings);
+    document.getElementById('settingsModal').addEventListener('click', function(e) {
+        if (e.target === this) closeSettingsModal();
+    });
 }
 
 // 显示创建任务表单
@@ -679,4 +688,57 @@ function shadeColor(color, percent) {
         (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
         (B < 255 ? B < 1 ? 0 : B : 255)
     ).toString(16).slice(1);
+}
+
+// ============ 大模型设置 ============
+async function openSettingsModal() {
+    const modal = document.getElementById('settingsModal');
+    modal.style.display = 'flex';
+
+    // 加载当前设置
+    try {
+        const response = await fetch('/api/llm-settings');
+        const result = await response.json();
+        if (result.success) {
+            document.getElementById('apiBase').value = result.data.api_base || '';
+            document.getElementById('apiKey').value = result.data.api_key || '';
+            document.getElementById('modelName').value = result.data.model || '';
+        }
+    } catch (error) {
+        console.error('加载设置失败:', error);
+    }
+}
+
+function closeSettingsModal() {
+    document.getElementById('settingsModal').style.display = 'none';
+}
+
+async function saveSettings() {
+    const apiBase = document.getElementById('apiBase').value.trim();
+    const apiKey = document.getElementById('apiKey').value.trim();
+    const model = document.getElementById('modelName').value.trim();
+
+    if (!apiBase || !apiKey || !model) {
+        alert('所有字段不能为空');
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/llm-settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ api_base: apiBase, api_key: apiKey, model: model })
+        });
+        const result = await response.json();
+
+        if (result.success) {
+            alert('设置已保存到config.py');
+            closeSettingsModal();
+        } else {
+            alert('保存失败: ' + (result.error || '未知错误'));
+        }
+    } catch (error) {
+        console.error('保存设置失败:', error);
+        alert('保存失败');
+    }
 }

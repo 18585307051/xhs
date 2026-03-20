@@ -1,7 +1,9 @@
 """配置管理模块"""
 import os
+import re
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CONFIG_FILE = os.path.join(BASE_DIR, "config.py")
 
 class Config:
     # Gemini API 配置
@@ -10,7 +12,7 @@ class Config:
     GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash")
 
     # 小红书 Cookie
-    XHS_COOKIE = os.environ.get("XHS_COOKIE", "abRequestId=d69d854a-f613-59c2-9213-d19d4c28c6fa; a1=1979f7b974ew1o5mmchhhmwyu0gkiavzve724jl4250000925504; webId=e6bf8e993f028f43ed0db631251ad503; gid=yjWjiWDjdqhjyjWjiWDjWdV14dEyl266SxxxW4J6Ev78kJ28T30hu4888jJ22848WfdWS2fY; customerClientId=811227024102266; web_session=040069b8e599bd2645a7458e833b4b228420fa; id_token=VjEAAO0YaMXeMHVaDA6c5MQD6aesbCugvscVVJrMbfc48VurVN+C7ibGt5WDDfLOeB38/Vw99dbzkc2T7hy8QEuhPqaW21hzSSMV4v07mD/l79WhedtTbG9o58R3n0NwWWp+X0dU; webBuild=6.0.0; acw_tc=0ad5954417736371323786838e623f4f9700872c0f770c3b2fa71cb0423deb; websectiga=16f444b9ff5e3d7e258b5f7674489196303a0b160e16647c6c2b4dcb609f4134; sec_poison_id=04f7c4db-38ee-49dd-8702-600d293d7333; customer-sso-sid=68c517617713502845992962lcyyvzbc0nbu0gal; x-user-id-creator.xiaohongshu.com=6991daf5000000001d0015f1; access-token-creator.xiaohongshu.com=customer.creator.AT-68c517617713502845976580fosalunwqfabe6as; galaxy_creator_session_id=vVeeBfLRAi3DTRC0t8blCvn01nEmikX8TBsA; galaxy.creator.beaker.session.id=1773637138494069739613; xsecappid=xhs-pc-web; loadts=1773637149534; unread={%22ub%22:%2269b446da000000002103ad1d%22%2C%22ue%22:%2269a6ea24000000001503b92c%22%2C%22uc%22:32}")
+    XHS_COOKIE = os.environ.get("XHS_COOKIE", "abRequestId=d69d854a-f613-59c2-9213-d19d4c28c6fa; a1=1979f7b974ew1o5mmchhhmwyu0gkiavzve724jl4250000925504; webId=e6bf8e993f028f43ed0db631251ad503; gid=yjWjiWDjdqhjyjWjiWDjWdV14dEyl266SxxxW4J6Ev78kJ28T30hu4888jJ22848WfdWS2fY; customerClientId=811227024102266; web_session=040069b8e599bd2645a7458e833b4b228420fa; id_token=VjEAAO0YaMXeMHVaDA6c5MQD6aesbCugvscVVJrMbfc48VurVN+C7ibGt5WDDfLOeB38/Vw99dbzkc2T7hy8QEuhPqaW21hzSSMV4v07mD/l79WhedtTbG9o58R3n0NwWWp+X0dU; customer-sso-sid=68c517617713502845992962lcyyvzbc0nbu0gal; x-user-id-creator.xiaohongshu.com=6991daf5000000001d0015f1; access-token-creator.xiaohongshu.com=customer.creator.AT-68c517617713502845976580fosalunwqfabe6as; galaxy_creator_session_id=vVeeBfLRAi3DTRC0t8blCvn01nEmikX8TBsA; galaxy.creator.beaker.session.id=1773637138494069739613; xsecappid=xhs-pc-web; webBuild=6.1.2; acw_tc=0ad5919f17739768201392400e5b0d1acd96bb5ebbffd5e7c820b40dad6314; websectiga=2a3d3ea002e7d92b5c9743590ebd24010cf3710ff3af8029153751e41a6af4a3; sec_poison_id=d245d4f5-c499-4638-8a9e-c2a26992fcd5; unread={%22ub%22:%2269bb9e12000000001a020415%22%2C%22ue%22:%2269bbca5700000000230263e5%22%2C%22uc%22:29}; loadts=1773976855161")
 
     # 数据库
     DATABASE_PATH = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "data", "xhs_analyzer.db"))
@@ -30,10 +32,47 @@ class Config:
 
     #是否使用LLM精炼
     USE_LLM = False
-     
+
 
     @classmethod
     def ensure_dirs(cls):
         """确保必要的目录存在"""
         os.makedirs(os.path.dirname(cls.DATABASE_PATH), exist_ok=True)
         os.makedirs(cls.OUTPUT_DIR, exist_ok=True)
+
+
+def update_llm_config(api_base: str, api_key: str, model: str) -> bool:
+    """更新大模型配置到config.py文件"""
+    try:
+        with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
+            content = f.read()
+
+        # 更新三个配置项
+        content = re.sub(
+            r'GEMINI_API_BASE\s*=\s*os\.environ\.get\("GEMINI_API_BASE",\s*"[^"]*"\)',
+            f'GEMINI_API_BASE = os.environ.get("GEMINI_API_BASE", "http://127.0.0.1:8045/v1")',
+            content
+        )
+        content = re.sub(
+            r'GEMINI_API_KEY\s*=\s*os\.environ\.get\("GEMINI_API_KEY",\s*"[^"]*"\)',
+            f'GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "sk-3408722146534b93a631e9512decd04d")',
+            content
+        )
+        content = re.sub(
+            r'GEMINI_MODEL\s*=\s*os\.environ\.get\("GEMINI_MODEL",\s*"[^"]*"\)',
+            f'GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash")',
+            content
+        )
+
+        with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
+            f.write(content)
+
+        # 更新当前Config类的值
+        Config.GEMINI_API_BASE = api_base
+        Config.GEMINI_API_KEY = api_key
+        Config.GEMINI_MODEL = model
+
+        return True
+    except Exception as e:
+        print(f"更新配置失败: {e}")
+        return False
