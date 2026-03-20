@@ -731,11 +731,19 @@ section h3 {
 /* ============ Header设置按钮 ============ */
 .header-row {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+}
+
+.header-row > div:first-child {
+    text-align: center;
 }
 
 .settings-btn {
+    position: absolute;
+    right: 0;
+    top: 0;
     background: rgba(255,255,255,0.2);
     border: 1px solid rgba(255,255,255,0.3);
     color: #fff;
