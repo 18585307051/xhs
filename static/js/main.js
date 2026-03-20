@@ -794,6 +794,25 @@ function closeSettingsModal() {
     document.getElementById('settingsModal').style.display = 'none';
 }
 
+// 显示Toast提示
+function showToast(message, type = 'success') {
+    let toast = document.getElementById('toast');
+    if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'toast';
+        toast.className = 'toast';
+        document.body.appendChild(toast);
+    }
+
+    toast.textContent = message;
+    toast.className = 'toast ' + type;
+    toast.classList.add('show');
+
+    setTimeout(() => {
+        toast.classList.remove('show');
+    }, 2000);
+}
+
 async function saveSettings() {
     const apiBase = document.getElementById('apiBase').value.trim();
     const apiKey = document.getElementById('apiKey').value.trim();
@@ -802,7 +821,7 @@ async function saveSettings() {
     const enableSentiment = document.getElementById('enableSentiment').checked;
 
     if (!apiBase || !apiKey || !model) {
-        alert('大模型配置字段不能为空');
+        showToast('大模型配置字段不能为空', 'error');
         return;
     }
 
@@ -821,13 +840,13 @@ async function saveSettings() {
         const result = await response.json();
 
         if (result.success) {
-            alert('设置已保存');
+            showToast('设置已保存', 'success');
             closeSettingsModal();
         } else {
-            alert('保存失败: ' + (result.error || '未知错误'));
+            showToast('保存失败: ' + (result.error || '未知错误'), 'error');
         }
     } catch (error) {
         console.error('保存设置失败:', error);
-        alert('保存失败');
+        showToast('保存失败', 'error');
     }
 }
