@@ -348,6 +348,7 @@ def get_results(task_id):
     positive = sum(1 for c in comments if c.get('sentiment') == '好评')
     negative = sum(1 for c in comments if c.get('sentiment') == '差评')
     unclassified = total - positive - negative
+    classified = positive + negative  # 已分类数量
 
     task_logger.debug(f"统计 | 总数: {total} | 好评: {positive} | 差评: {negative} | 未分类: {unclassified}")
 
@@ -375,8 +376,8 @@ def get_results(task_id):
                 'positive': positive,
                 'negative': negative,
                 'unclassified': unclassified,
-                'positive_rate': f'{positive / total * 100:.1f}%' if total > 0 else '0%',
-                'negative_rate': f'{negative / total * 100:.1f}%' if total > 0 else '0%'
+                'positive_rate': f'{positive / classified * 100:.1f}%' if classified > 0 else '0%',
+                'negative_rate': f'{negative / classified * 100:.1f}%' if classified > 0 else '0%'
             },
             'comments': comments[:100],
             'wordcloud': {

@@ -154,13 +154,14 @@ class ExcelExporter:
         df = self._prepare_dataframe(data)
 
         # 计算统计信息
-        total_count = len(df)
+        # total_count = len(df)
         positive_count = len(df[df['分类'] == '好评'])
         negative_count = len(df[df['分类'] == '差评'])
+        total_count = positive_count + negative_count
         unclassified_count = len(df[df['分类'] == '未分类'])
 
         stats_data = {
-            '统计项': ['总评论数', '好评数', '差评数', '未分类数',
+            '统计项': ['总评论数(不包括未分类)', '好评数', '差评数', '未分类数',
                       '好评率', '差评率'],
             '数值': [
                 total_count,
