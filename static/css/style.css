@@ -876,6 +876,28 @@ section h3 {
     display: inline-block;
 }
 
+.switch-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-size: 14px;
+    color: #333;
+}
+
+.switch-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-right: 10px;
+    cursor: pointer;
+}
+
+.setting-hint {
+    font-size: 12px;
+    color: #888;
+    margin-top: 6px;
+    margin-bottom: 0;
+}
+
 .modal-footer {
     display: flex;
     justify-content: flex-end;

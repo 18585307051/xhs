@@ -783,6 +783,7 @@ async function openSettingsModal() {
             document.getElementById('apiKey').value = result.data.api_key || '';
             document.getElementById('modelName').value = result.data.model || '';
             document.getElementById('cookieInput').value = result.data.cookie || '';
+            document.getElementById('enableSentiment').checked = result.data.enable_sentiment !== false;
         }
     } catch (error) {
         console.error('加载设置失败:', error);
@@ -798,6 +799,7 @@ async function saveSettings() {
     const apiKey = document.getElementById('apiKey').value.trim();
     const model = document.getElementById('modelName').value.trim();
     const cookie = document.getElementById('cookieInput').value.trim();
+    const enableSentiment = document.getElementById('enableSentiment').checked;
 
     if (!apiBase || !apiKey || !model) {
         alert('大模型配置字段不能为空');
@@ -808,7 +810,13 @@ async function saveSettings() {
         const response = await fetch('/api/llm-settings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ api_base: apiBase, api_key: apiKey, model: model, cookie: cookie })
+            body: JSON.stringify({
+                api_base: apiBase,
+                api_key: apiKey,
+                model: model,
+                cookie: cookie,
+                enable_sentiment: enableSentiment
+            })
         });
         const result = await response.json();
 

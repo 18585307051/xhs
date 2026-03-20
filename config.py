@@ -28,7 +28,7 @@ class Config:
     CLASSIFY_BATCH_SIZE = 5
 
     # 情感分析开关 (True=启用, False=暂停)
-    ENABLE_SENTIMENT_ANALYSIS = True
+    ENABLE_SENTIMENT_ANALYSIS = False
 
     #是否使用LLM精炼
     USE_LLM = False
@@ -41,8 +41,8 @@ class Config:
         os.makedirs(cls.OUTPUT_DIR, exist_ok=True)
 
 
-def update_llm_config(api_base: str, api_key: str, model: str, cookie: str = None) -> bool:
-    """更新大模型配置和Cookie到config.py文件"""
+def update_llm_config(api_base: str, api_key: str, model: str, cookie: str = None, enable_sentiment: bool = True) -> bool:
+    """更新大模型配置、Cookie和情感分析开关到config.py文件"""
     try:
         with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
             content = f.read()
@@ -74,6 +74,14 @@ def update_llm_config(api_base: str, api_key: str, model: str, cookie: str = Non
                 content
             )
 
+        # 更新情感分析开关
+        sentiment_value = 'True' if enable_sentiment else 'False'
+        content = re.sub(
+            r'ENABLE_SENTIMENT_ANALYSIS\s*=\s*(True|False)',
+            f'ENABLE_SENTIMENT_ANALYSIS = {sentiment_value}',
+            content
+        )
+
         with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
             f.write(content)
 
@@ -83,6 +91,7 @@ def update_llm_config(api_base: str, api_key: str, model: str, cookie: str = Non
         Config.GEMINI_MODEL = model
         if cookie is not None:
             Config.XHS_COOKIE = cookie
+        Config.ENABLE_SENTIMENT_ANALYSIS = enable_sentiment
 
         return True
     except Exception as e:

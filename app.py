@@ -82,21 +82,22 @@ def index():
 
 @app.route('/api/llm-settings', methods=['GET'])
 def get_llm_settings():
-    """获取大模型设置和Cookie"""
+    """获取系统设置"""
     return jsonify({
         'success': True,
         'data': {
             'api_base': Config.GEMINI_API_BASE,
             'api_key': Config.GEMINI_API_KEY,
             'model': Config.GEMINI_MODEL,
-            'cookie': Config.XHS_COOKIE
+            'cookie': Config.XHS_COOKIE,
+            'enable_sentiment': Config.ENABLE_SENTIMENT_ANALYSIS
         }
     })
 
 
 @app.route('/api/llm-settings', methods=['POST'])
 def save_llm_settings():
-    """保存大模型设置和Cookie"""
+    """保存系统设置"""
     task_logger.info("API: 保存系统设置")
     try:
         data = request.get_json()
@@ -104,12 +105,13 @@ def save_llm_settings():
         api_key = data.get('api_key', '').strip()
         model = data.get('model', '').strip()
         cookie = data.get('cookie', '').strip()
+        enable_sentiment = data.get('enable_sentiment', True)
 
         if not api_base or not api_key or not model:
             return jsonify({'success': False, 'error': '大模型配置字段不能为空'}), 400
 
-        if update_llm_config(api_base, api_key, model, cookie if cookie else None):
-            task_logger.info(f"系统设置已保存 | model={model}")
+        if update_llm_config(api_base, api_key, model, cookie if cookie else None, enable_sentiment):
+            task_logger.info(f"系统设置已保存 | model={model} | enable_sentiment={enable_sentiment}")
             return jsonify({'success': True, 'message': '设置已保存'})
         else:
             return jsonify({'success': False, 'error': '保存失败'}), 500
