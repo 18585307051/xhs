@@ -33,7 +33,7 @@
                     <h1>小红书评论分析系统</h1>
                     <p class="subtitle">搜索关键词 → 爬取评论 → 情感分析 → 词云展示</p>
                 </div>
-                <button type="button" class="settings-btn" id="settingsBtn" title="大模型设置">⚙️ 大模型设置</button>
+                <button type="button" class="settings-btn" id="settingsBtn" title="系统设置">⚙️ 设置</button>
             </div>
         </header>
 
@@ -186,25 +186,37 @@
         </section>
     </main>
 
-    <!-- 大模型设置弹窗 -->
+    <!-- 系统设置弹窗 -->
     <div class="modal-overlay" id="settingsModal" style="display:none;">
-        <div class="modal-content">
+        <div class="modal-content modal-large">
             <div class="modal-header">
-                <h2>⚙️ 大模型设置</h2>
+                <h2>⚙️ 系统设置</h2>
                 <button type="button" class="modal-close" id="settingsClose">&times;</button>
             </div>
             <div class="modal-body">
-                <div class="form-group">
-                    <label for="apiBase">API Base URL:</label>
-                    <input type="text" id="apiBase" placeholder="http://127.0.0.1:8045/v1">
+                <!-- 大模型配置 -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">大模型配置</h3>
+                    <div class="form-group">
+                        <label for="apiBase">API Base URL:</label>
+                        <input type="text" id="apiBase" placeholder="http://127.0.0.1:8045/v1">
+                    </div>
+                    <div class="form-group">
+                        <label for="apiKey">API Key:</label>
+                        <input type="text" id="apiKey" placeholder="sk-xxx">
+                    </div>
+                    <div class="form-group">
+                        <label for="modelName">模型名称:</label>
+                        <input type="text" id="modelName" placeholder="gemini-3-flash">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="apiKey">API Key:</label>
-                    <input type="text" id="apiKey" placeholder="sk-xxx">
-                </div>
-                <div class="form-group">
-                    <label for="modelName">模型名称:</label>
-                    <input type="text" id="modelName" placeholder="gemini-3-flash">
+                <!-- 用户配置 -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">用户配置</h3>
+                    <div class="form-group">
+                        <label for="cookieInput">Cookie:</label>
+                        <textarea id="cookieInput" rows="4" placeholder="请输入小红书Cookie..."></textarea>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">

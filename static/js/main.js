@@ -211,7 +211,10 @@ function renderTasks(tasks) {
                 <span class="task-status ${task.status}">${getStatusText(task.status)}</span>
             </div>
             <div class="task-actions" onclick="event.stopPropagation()">
-                <button class="btn-delete" onclick="deleteTask(${task.id}, '${escapeHtml(task.keyword)}')">删除</button>
+                ${task.status === 'failed' ?
+                    `<button class="btn-retry" onclick="retryTask(${task.id}, '${escapeHtml(task.keyword)}')">重新开始</button>` :
+                    `<button class="btn-delete" onclick="deleteTask(${task.id}, '${escapeHtml(task.keyword)}')">删除</button>`
+                }
             </div>
         </div>
     `).join('');
@@ -236,13 +239,79 @@ function selectTask(taskId, status) {
     }
 
     // 根据状态显示不同内容
-    if (status === 'pending' || status === 'failed') {
+    if (status === 'pending') {
         startTask(taskId);
+    } else if (status === 'failed') {
+        // 失败任务不自动重新开始，显示失败提示
+        showFailedMessage(taskId);
     } else if (status === 'running' || status === 'analyzing' || status === 'generating') {
         viewProgress(taskId);
     } else if (status === 'completed') {
         viewResults(taskId);
     }
+}
+
+// 显示失败任务提示
+function showFailedMessage(taskId) {
+    document.getElementById('createTaskSection').style.display = 'none';
+    document.getElementById('taskProgressSection').style.display = 'none';
+    document.getElementById('resultsSection').style.display = 'block';
+
+    // 清空结果显示区域，显示失败提示
+    const resultsSection = document.getElementById('resultsSection');
+    const statsCards = resultsSection.querySelector('.stats-cards');
+    const wordcloudContainer = resultsSection.querySelector('.wordcloud-container');
+    const freqTableContainer = document.getElementById('freqTableContainer');
+    const commentsSection = resultsSection.querySelector('.comments-section');
+
+    // 隐藏所有内容
+    if (statsCards) statsCards.style.display = 'none';
+    if (wordcloudContainer) wordcloudContainer.style.display = 'none';
+    if (freqTableContainer) freqTableContainer.style.display = 'none';
+    if (commentsSection) commentsSection.style.display = 'none';
+
+    // 显示失败提示
+    let failMsg = document.getElementById('failMessage');
+    if (!failMsg) {
+        failMsg = document.createElement('div');
+        failMsg.id = 'failMessage';
+        failMsg.className = 'fail-message';
+        failMsg.innerHTML = `
+            <div class="fail-icon">❌</div>
+            <div class="fail-text">任务执行失败</div>
+            <div class="fail-desc">该任务爬取结果为空，可能是关键词没有相关内容或Cookie已失效</div>
+            <button class="btn btn-retry-large" onclick="retryTask(${taskId})">重新开始</button>
+        `;
+        resultsSection.insertBefore(failMsg, resultsSection.firstChild.nextSibling);
+    } else {
+        failMsg.innerHTML = `
+            <div class="fail-icon">❌</div>
+            <div class="fail-text">任务执行失败</div>
+            <div class="fail-desc">该任务爬取结果为空，可能是关键词没有相关内容或Cookie已失效</div>
+            <button class="btn btn-retry-large" onclick="retryTask(${taskId})">重新开始</button>
+        `;
+        failMsg.style.display = 'block';
+    }
+}
+
+// 重新开始失败的任务
+async function retryTask(taskId, keyword) {
+    if (!confirm(`确定要重新开始任务 "${keyword || ''}" 吗？`)) {
+        return;
+    }
+
+    // 隐藏失败提示
+    const failMsg = document.getElementById('failMessage');
+    if (failMsg) failMsg.style.display = 'none';
+
+    // 显示统计卡片
+    const resultsSection = document.getElementById('resultsSection');
+    const statsCards = resultsSection.querySelector('.stats-cards');
+    if (statsCards) statsCards.style.display = 'grid';
+
+    // 重新开始任务
+    await startTask(taskId);
+    loadTasks();
 }
 
 // 创建任务
@@ -365,6 +434,19 @@ async function viewResults(taskId) {
     document.getElementById('createTaskSection').style.display = 'none';
     document.getElementById('taskProgressSection').style.display = 'none';
     document.getElementById('resultsSection').style.display = 'block';
+
+    // 隐藏失败提示，显示正常内容
+    const failMsg = document.getElementById('failMessage');
+    if (failMsg) failMsg.style.display = 'none';
+
+    const resultsSection = document.getElementById('resultsSection');
+    const statsCards = resultsSection.querySelector('.stats-cards');
+    const wordcloudContainer = resultsSection.querySelector('.wordcloud-container');
+    const freqTableContainer = document.getElementById('freqTableContainer');
+    const commentsSection = resultsSection.querySelector('.comments-section');
+
+    if (statsCards) statsCards.style.display = 'grid';
+    if (commentsSection) commentsSection.style.display = 'block';
 
     try {
         const response = await fetch(`/api/tasks/${taskId}/results`);
@@ -703,6 +785,7 @@ async function openSettingsModal() {
             document.getElementById('apiBase').value = result.data.api_base || '';
             document.getElementById('apiKey').value = result.data.api_key || '';
             document.getElementById('modelName').value = result.data.model || '';
+            document.getElementById('cookieInput').value = result.data.cookie || '';
         }
     } catch (error) {
         console.error('加载设置失败:', error);
@@ -717,9 +800,10 @@ async function saveSettings() {
     const apiBase = document.getElementById('apiBase').value.trim();
     const apiKey = document.getElementById('apiKey').value.trim();
     const model = document.getElementById('modelName').value.trim();
+    const cookie = document.getElementById('cookieInput').value.trim();
 
     if (!apiBase || !apiKey || !model) {
-        alert('所有字段不能为空');
+        alert('大模型配置字段不能为空');
         return;
     }
 
@@ -727,12 +811,12 @@ async function saveSettings() {
         const response = await fetch('/api/llm-settings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ api_base: apiBase, api_key: apiKey, model: model })
+            body: JSON.stringify({ api_base: apiBase, api_key: apiKey, model: model, cookie: cookie })
         });
         const result = await response.json();
 
         if (result.success) {
-            alert('设置已保存到config.py');
+            alert('设置已保存');
             closeSettingsModal();
         } else {
             alert('保存失败: ' + (result.error || '未知错误'));

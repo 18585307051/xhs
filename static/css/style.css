@@ -363,6 +363,21 @@ section h3 {
     color: #fff;
 }
 
+.task-card .task-actions .btn-retry {
+    padding: 3px 8px;
+    font-size: 11px;
+    background: #dc3545;
+    border: 1px solid #dc3545;
+    color: #fff;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.task-card .task-actions .btn-retry:hover {
+    background: #c82333;
+    border-color: #c82333;
+}
+
 /* 任务搜索框 */
 .task-search-box {
     margin-bottom: 12px;
@@ -757,6 +772,10 @@ section h3 {
     box-shadow: 0 10px 40px rgba(0,0,0,0.3);
 }
 
+.modal-content.modal-large {
+    max-width: 600px;
+}
+
 .modal-header {
     display: flex;
     justify-content: space-between;
@@ -820,6 +839,43 @@ section h3 {
     border-color: #ff6b6b;
 }
 
+.modal-body textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 13px;
+    box-sizing: border-box;
+    resize: vertical;
+    font-family: inherit;
+}
+
+.modal-body textarea:focus {
+    outline: none;
+    border-color: #ff6b6b;
+}
+
+.settings-section {
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.settings-section:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.settings-section-title {
+    font-size: 15px;
+    color: #333;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #ff6b6b;
+    display: inline-block;
+}
+
 .modal-footer {
     display: flex;
     justify-content: flex-end;
@@ -833,4 +889,46 @@ section h3 {
 .btn-secondary {
     background: #6c757d;
     color: #fff;
+}
+
+/* ============ 失败提示 ============ */
+.fail-message {
+    text-align: center;
+    padding: 60px 20px;
+    background: #f8f9fa;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+.fail-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+}
+
+.fail-text {
+    font-size: 20px;
+    font-weight: bold;
+    color: #dc3545;
+    margin-bottom: 10px;
+}
+
+.fail-desc {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 20px;
+}
+
+.btn-retry-large {
+    background: #dc3545;
+    color: #fff;
+    border: none;
+    padding: 10px 30px;
+    font-size: 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-retry-large:hover {
+    background: #c82333;
 }

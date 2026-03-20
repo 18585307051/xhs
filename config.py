@@ -41,8 +41,8 @@ class Config:
         os.makedirs(cls.OUTPUT_DIR, exist_ok=True)
 
 
-def update_llm_config(api_base: str, api_key: str, model: str) -> bool:
-    """更新大模型配置到config.py文件"""
+def update_llm_config(api_base: str, api_key: str, model: str, cookie: str = None) -> bool:
+    """更新大模型配置和Cookie到config.py文件"""
     try:
         with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
             content = f.read()
@@ -64,6 +64,14 @@ def update_llm_config(api_base: str, api_key: str, model: str) -> bool:
             content
         )
 
+        # 更新Cookie（如果提供了）
+        if cookie is not None:
+            content = re.sub(
+                r'XHS_COOKIE\s*=\s*os\.environ\.get\("XHS_COOKIE",\s*"[^"]*"\)',
+                f'XHS_COOKIE = os.environ.get("XHS_COOKIE", "abRequestId=d69d854a-f613-59c2-9213-d19d4c28c6fa; a1=1979f7b974ew1o5mmchhhmwyu0gkiavzve724jl4250000925504; webId=e6bf8e993f028f43ed0db631251ad503; gid=yjWjiWDjdqhjyjWjiWDjWdV14dEyl266SxxxW4J6Ev78kJ28T30hu4888jJ22848WfdWS2fY; customerClientId=811227024102266; web_session=040069b8e599bd2645a7458e833b4b228420fa; id_token=VjEAAO0YaMXeMHVaDA6c5MQD6aesbCugvscVVJrMbfc48VurVN+C7ibGt5WDDfLOeB38/Vw99dbzkc2T7hy8QEuhPqaW21hzSSMV4v07mD/l79WhedtTbG9o58R3n0NwWWp+X0dU; customer-sso-sid=68c517617713502845992962lcyyvzbc0nbu0gal; x-user-id-creator.xiaohongshu.com=6991daf5000000001d0015f1; access-token-creator.xiaohongshu.com=customer.creator.AT-68c517617713502845976580fosalunwqfabe6as; galaxy_creator_session_id=vVeeBfLRAi3DTRC0t8blCvn01nEmikX8TBsA; galaxy.creator.beaker.session.id=1773637138494069739613; xsecappid=xhs-pc-web; webBuild=6.1.2; acw_tc=0ad5919f17739768201392400e5b0d1acd96bb5ebbffd5e7c820b40dad6314; websectiga=2a3d3ea002e7d92b5c9743590ebd24010cf3710ff3af8029153751e41a6af4a3; sec_poison_id=d245d4f5-c499-4638-8a9e-c2a26992fcd5; unread={%22ub%22:%2269bb9e12000000001a020415%22%2C%22ue%22:%2269bbca5700000000230263e5%22%2C%22uc%22:29}; loadts=1773976855161")',
+                content
+            )
+
         with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
             f.write(content)
 
@@ -71,6 +79,8 @@ def update_llm_config(api_base: str, api_key: str, model: str) -> bool:
         Config.GEMINI_API_BASE = api_base
         Config.GEMINI_API_KEY = api_key
         Config.GEMINI_MODEL = model
+        if cookie is not None:
+            Config.XHS_COOKIE = cookie
 
         return True
     except Exception as e:

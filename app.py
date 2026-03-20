@@ -82,38 +82,40 @@ def index():
 
 @app.route('/api/llm-settings', methods=['GET'])
 def get_llm_settings():
-    """获取大模型设置"""
+    """获取大模型设置和Cookie"""
     return jsonify({
         'success': True,
         'data': {
             'api_base': Config.GEMINI_API_BASE,
             'api_key': Config.GEMINI_API_KEY,
-            'model': Config.GEMINI_MODEL
+            'model': Config.GEMINI_MODEL,
+            'cookie': Config.XHS_COOKIE
         }
     })
 
 
 @app.route('/api/llm-settings', methods=['POST'])
 def save_llm_settings():
-    """保存大模型设置"""
-    task_logger.info("API: 保存大模型设置")
+    """保存大模型设置和Cookie"""
+    task_logger.info("API: 保存系统设置")
     try:
         data = request.get_json()
         api_base = data.get('api_base', '').strip()
         api_key = data.get('api_key', '').strip()
         model = data.get('model', '').strip()
+        cookie = data.get('cookie', '').strip()
 
         if not api_base or not api_key or not model:
-            return jsonify({'success': False, 'error': '所有字段不能为空'}), 400
+            return jsonify({'success': False, 'error': '大模型配置字段不能为空'}), 400
 
-        if update_llm_config(api_base, api_key, model):
-            task_logger.info(f"大模型设置已保存 | model={model}")
+        if update_llm_config(api_base, api_key, model, cookie if cookie else None):
+            task_logger.info(f"系统设置已保存 | model={model}")
             return jsonify({'success': True, 'message': '设置已保存'})
         else:
             return jsonify({'success': False, 'error': '保存失败'}), 500
 
     except Exception as e:
-        task_logger.error(f"保存大模型设置失败: {e}")
+        task_logger.error(f"保存系统设置失败: {e}")
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
