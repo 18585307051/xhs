@@ -31,8 +31,8 @@ task_logger.info("="*60)
 
 
 def get_services():
-    """获取服务实例"""
-    task_logger.debug("初始化服务实例...")
+    """获取完整服务实例（用于任务执行）"""
+    task_logger.debug("初始化完整服务实例...")
 
     gemini_client = GeminiClient(
         api_base=config.GEMINI_API_BASE,
@@ -71,6 +71,14 @@ def get_services():
         'wordcloud_generator': wordcloud_generator,
         'excel_exporter': excel_exporter
     }
+
+
+def get_wordcloud_generator():
+    """只获取词云生成器（用于查看结果，避免重复初始化分类器）"""
+    font_path = os.path.join(os.path.dirname(__file__), 'fonts', 'SimHei.ttf')
+    if not os.path.exists(font_path):
+        font_path = None
+    return WordCloudGenerator(font_path=font_path)
 
 
 @app.route('/')
@@ -393,17 +401,17 @@ def get_results(task_id):
 
     task_logger.debug(f"统计 | 总数: {total} | 好评: {positive} | 差评: {negative} | 未分类: {unclassified}")
 
-    # 生成词频
-    services = get_services()
-    positive_freq, negative_freq = services['wordcloud_generator'].generate_word_freq(comments)
+    # 生成词频（只初始化词云生成器，不初始化分类器）
+    wordcloud_generator = get_wordcloud_generator()
+    positive_freq, negative_freq = wordcloud_generator.generate_word_freq(comments)
 
-    # ECharts数据（限制前100）
-    positive_echarts = services['wordcloud_generator'].generate_echarts_data(positive_freq, top_n=100)
-    negative_echarts = services['wordcloud_generator'].generate_echarts_data(negative_freq, top_n=100)
+    # ECharts数据（限制前50）
+    positive_echarts = wordcloud_generator.generate_echarts_data(positive_freq, top_n=50)
+    negative_echarts = wordcloud_generator.generate_echarts_data(negative_freq, top_n=50)
 
     # 词频表格数据
-    positive_table = services['wordcloud_generator'].generate_freq_table(positive_freq, top_n=100)
-    negative_table = services['wordcloud_generator'].generate_freq_table(negative_freq, top_n=100)
+    positive_table = wordcloud_generator.generate_freq_table(positive_freq, top_n=100)
+    negative_table = wordcloud_generator.generate_freq_table(negative_freq, top_n=100)
 
     elapsed = time.time() - start_time
     task_logger.debug(f"API: 结果返回 | task_id={task_id} | 耗时: {elapsed:.3f}秒")
