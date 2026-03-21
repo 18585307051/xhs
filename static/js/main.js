@@ -320,7 +320,8 @@ async function handleCreateTask(e) {
     const commentsPerWork = parseInt(document.getElementById('commentsPerWork').value) || 10;
 
     if (!keyword) {
-        alert('请输入搜索关键词');
+        // alert('请输入搜索关键词');
+        showToast('请输入搜索关键词','error');
         return;
     }
 
@@ -335,7 +336,8 @@ async function handleCreateTask(e) {
         const createResult = await createResponse.json();
 
         if (!createResult.success) {
-            alert('创建任务失败: ' + createResult.error);
+            // alert('创建任务失败: ' + createResult.error);
+            showToast('创建任务失败: ' + createResult.error,'error');
             return;
         }
 
@@ -350,7 +352,8 @@ async function handleCreateTask(e) {
 
     } catch (error) {
         console.error('创建任务失败:', error);
-        alert('创建任务失败');
+        // alert('创建任务失败');
+         showToast('创建任务失败','error');
     }
 }
 
@@ -367,7 +370,9 @@ async function startTask(taskId) {
 
     } catch (error) {
         console.error('启动任务失败:', error);
-        alert('启动任务失败');
+        // alert('启动任务失败');
+        showToast('启动任务失败','error');
+        
     }
 }
 
@@ -450,7 +455,8 @@ async function viewResults(taskId) {
         const result = await response.json();
 
         if (!result.success) {
-            alert('获取结果失败: ' + (result.error || '未知错误'));
+            // alert('获取结果失败: ' + (result.error || '未知错误'));
+            showToast('获取结果失败: ' + (result.error || '未知错误'),'error');
             return;
         }
 
@@ -495,7 +501,8 @@ async function viewResults(taskId) {
 
     } catch (error) {
         console.error('获取结果失败:', error);
-        alert('获取结果失败');
+        // alert('获取结果失败');
+        showToast('获取结果失败','error');
     }
 }
 
@@ -716,11 +723,13 @@ async function deleteTask(taskId, keyword) {
             // 刷新任务列表
             loadTasks();
         } else {
-            alert('删除失败: ' + (result.error || '未知错误'));
+            // alert('删除失败: ' + (result.error || '未知错误'));
+            showToast('删除失败: ' + (result.error || '未知错误'),'error');
         }
     } catch (error) {
         console.error('删除任务失败:', error);
-        alert('删除失败');
+        showToast(删除失败,'error');
+        // alert('删除失败');
     }
 }
 

@@ -70,7 +70,7 @@ def update_llm_config(api_base: str, api_key: str, model: str, cookie: str = Non
             escaped_cookie = cookie.replace('\\', '\\\\').replace('"', '\\"')
             content = re.sub(
                 r'XHS_COOKIE\s*=\s*os\.environ\.get\("XHS_COOKIE",\s*"[^"]*"\)',
-                f'XHS_COOKIE = os.environ.get("XHS_COOKIE", "abRequestId=d69d854a-f613-59c2-9213-d19d4c28c6fa; a1=1979f7b974ew1o5mmchhhmwyu0gkiavzve724jl4250000925504; webId=e6bf8e993f028f43ed0db631251ad503; gid=yjWjiWDjdqhjyjWjiWDjWdV14dEyl266SxxxW4J6Ev78kJ28T30hu4888jJ22848WfdWS2fY; customerClientId=811227024102266; web_session=040069b8e599bd2645a7458e833b4b228420fa; id_token=VjEAAO0YaMXeMHVaDA6c5MQD6aesbCugvscVVJrMbfc48VurVN+C7ibGt5WDDfLOeB38/Vw99dbzkc2T7hy8QEuhPqaW21hzSSMV4v07mD/l79WhedtTbG9o58R3n0NwWWp+X0dU; customer-sso-sid=68c517617713502845992962lcyyvzbc0nbu0gal; x-user-id-creator.xiaohongshu.com=6991daf5000000001d0015f1; access-token-creator.xiaohongshu.com=customer.creator.AT-68c517617713502845976580fosalunwqfabe6as; galaxy_creator_session_id=vVeeBfLRAi3DTRC0t8blCvn01nEmikX8TBsA; galaxy.creator.beaker.session.id=1773637138494069739613; xsecappid=xhs-pc-web; webBuild=6.1.2; acw_tc=0ad52e0717740052963633694e0d172a31d7dd837227c5a59a0a1454c0cc11; websectiga=9730ffafd96f2d09dc024760e253af6ab1feb0002827740b95a255ddf6847fc8; sec_poison_id=64edeba5-689f-467c-be8f-7e29d40499e3; unread={%22ub%22:%2269ba366e000000002200f441%22%2C%22ue%22:%2269bcd2f7000000001b0008bb%22%2C%22uc%22:28}; loadts=1774006083827")',
+                f'XHS_COOKIE = os.environ.get("XHS_COOKIE", "{escaped_cookie}")',
                 content
             )
 
