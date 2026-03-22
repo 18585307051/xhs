@@ -963,6 +963,32 @@ section h3 {
     background: #c82333;
 }
 
+/* ============ 空数据提示 ============ */
+.empty-message {
+    text-align: center;
+    padding: 60px 20px;
+    background: #f8f9fa;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+.empty-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+}
+
+.empty-text {
+    font-size: 20px;
+    font-weight: bold;
+    color: #666;
+    margin-bottom: 10px;
+}
+
+.empty-desc {
+    font-size: 14px;
+    color: #999;
+}
+
 /* ============ Toast提示 ============ */
 .toast {
     position: fixed;

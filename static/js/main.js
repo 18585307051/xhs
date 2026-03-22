@@ -291,6 +291,40 @@ function showFailedMessage(taskId) {
     }
 }
 
+// 显示空数据提示（任务完成但无评论）
+function showEmptyMessage(taskId) {
+    const resultsSection = document.getElementById('resultsSection');
+
+    // 隐藏统计卡片和评论列表
+    const statsCards = resultsSection.querySelector('.stats-cards');
+    const wordcloudContainer = resultsSection.querySelector('.wordcloud-container');
+    const freqTableContainer = document.getElementById('freqTableContainer');
+    const commentsSection = resultsSection.querySelector('.comments-section');
+    const exportButtons = resultsSection.querySelector('.export-buttons');
+
+    if (statsCards) statsCards.style.display = 'none';
+    if (wordcloudContainer) wordcloudContainer.style.display = 'none';
+    if (freqTableContainer) freqTableContainer.style.display = 'none';
+    if (commentsSection) commentsSection.style.display = 'none';
+    if (exportButtons) exportButtons.style.display = 'none';
+
+    // 显示空数据提示
+    let emptyMsg = document.getElementById('emptyMessage');
+    if (!emptyMsg) {
+        emptyMsg = document.createElement('div');
+        emptyMsg.id = 'emptyMessage';
+        emptyMsg.className = 'empty-message';
+        emptyMsg.innerHTML = `
+            <div class="empty-icon">📭</div>
+            <div class="empty-text">暂无评论数据</div>
+            <div class="empty-desc">该关键词下的作品暂无评论，请尝试其他关键词</div>
+        `;
+        resultsSection.insertBefore(emptyMsg, resultsSection.firstChild.nextSibling);
+    } else {
+        emptyMsg.style.display = 'block';
+    }
+}
+
 // 重新开始失败的任务
 async function retryTask(taskId, keyword) {
     const confirmed = await showConfirm(`确定要重新开始任务 "${keyword || ''}" 吗？`);
@@ -466,6 +500,16 @@ async function viewResults(taskId) {
         document.getElementById('statPositive').textContent = stats.positive;
         document.getElementById('statNegative').textContent = stats.negative;
         document.getElementById('statPositiveRate').textContent = stats.positive_rate;
+
+        // 隐藏失败提示（如果存在）
+        const failMsg = document.getElementById('failMessage');
+        if (failMsg) failMsg.style.display = 'none';
+
+        // 如果评论数为0，显示空数据提示
+        if (stats.total === 0) {
+            showEmptyMessage(taskId);
+            return;
+        }
 
         // 存储评论并渲染
         allComments = data.comments || [];

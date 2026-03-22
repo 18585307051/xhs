@@ -262,9 +262,9 @@ def run_task(task_id):
         task_logger.info(f"[阶段1/4] 爬取完成 | 获取到 {len(data) if data else 0} 条评论")
 
         if not data:
-            task_logger.error(f"爬取结果为空，任务失败")
-            db.update_task_status(task_id, 'failed')
-            db.update_task_progress(task_id, 0, 0, '爬取结果为空')
+            task_logger.info(f"爬取结果为空，任务完成（无评论）")
+            db.update_task_status(task_id, 'completed')
+            db.update_task_progress(task_id, 0, 0, '爬取完成，暂无评论')
             return
 
         # 2. 分析评论
