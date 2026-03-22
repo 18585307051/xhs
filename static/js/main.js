@@ -211,10 +211,22 @@ function renderTasks(tasks) {
                 <span class="task-status ${task.status}">${getStatusText(task.status)}</span>
             </div>
             <div class="task-actions" onclick="event.stopPropagation()">
+                <span class="task-created">${formatDateTime(task.created_at)}</span>
                 <button class="btn-delete" onclick="deleteTask(${task.id}, '${escapeHtml(task.keyword)}')">删除</button>
             </div>
         </div>
     `).join('');
+}
+
+// 格式化日期时间
+function formatDateTime(dateStr) {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${month}-${day} ${hours}:${minutes}`;
 }
 
 // 选择任务

@@ -1,10 +1,14 @@
 """小红书评论分析系统 - Flask主应用"""
 import os
+import sys
+import json
 import threading
 import time
+import importlib
 from flask import Flask, render_template, request, jsonify, send_file
 from config import Config, update_llm_config
 from models.database import Database
+from services import crawler as crawler_module
 from services.crawler import XHSCrawler
 from services.keyword_extractor import KeywordExtractor
 from services.classifier import CommentClassifier
@@ -13,6 +17,7 @@ from services.excel_exporter import ExcelExporter
 from services.gemini_client import GeminiClient
 from utils.logger import task_logger, crawler_logger, classifier_logger
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 app = Flask(__name__)
 config = Config()
@@ -212,7 +217,8 @@ def start_task(task_id):
         target=run_task,
         args=(task_id,)
     )
-    thread.daemon = True
+    # 不使用daemon线程，Playwright在daemon线程中可能有问题
+    thread.daemon = False
     thread.start()
 
     task_logger.info(f"API: 后台线程已启动 | task_id={task_id}")
@@ -237,27 +243,50 @@ def run_task(task_id):
 
         services = get_services()
 
-        # 1. 爬取数据
+        # 1. 爬取数据 - 使用subprocess避免线程+Playwright问题
         task_logger.info(f"[阶段1/4] 开始爬取数据")
         db.update_task_status(task_id, 'crawling')
+        db.update_task_progress(task_id, 0, 0, '正在爬取数据...')
 
-        crawler = XHSCrawler(
-            cookie=config.XHS_COOKIE,
-            max_works=max_works,
-            comments_per_work=comments_per_work,
-            db=db,
-            task_id=task_id
-        )
+        import subprocess
+        import tempfile
 
-        def progress_callback(current, total, message):
-            db.update_task_progress(task_id, current, total, message)
-            task_logger.debug(f"进度回调 | {current}/{total} | {message}")
+        # 创建临时输出文件
+        output_file = os.path.join(tempfile.gettempdir(), f'crawler_output_{task_id}.json')
 
-        data = crawler.crawl_all(
+        # 运行爬虫子进程
+        crawler_script = os.path.join(BASE_DIR, 'run_crawler_process.py')
+        cmd = [
+            sys.executable,
+            crawler_script,
             keyword,
-            task_id=task_id,
-            progress_callback=progress_callback
-        )
+            str(max_works),
+            str(comments_per_work),
+            output_file
+        ]
+
+        task_logger.info(f"启动爬虫子进程")
+        try:
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=300,
+                                   cwd=BASE_DIR)
+            if result.returncode != 0:
+                task_logger.error(f"爬虫子进程错误: {result.stderr}")
+        except subprocess.TimeoutExpired:
+            task_logger.error("爬虫子进程超时")
+            result = None
+        except Exception as e:
+            task_logger.error(f"爬虫子进程异常: {e}")
+            result = None
+
+        # 读取结果
+        data = []
+        if result and os.path.exists(output_file):
+            try:
+                with open(output_file, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                os.remove(output_file)
+            except Exception as e:
+                task_logger.error(f"读取爬虫结果失败: {e}")
 
         task_logger.info(f"[阶段1/4] 爬取完成 | 获取到 {len(data) if data else 0} 条评论")
 

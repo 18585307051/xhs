@@ -1,9 +1,10 @@
 """小红书爬虫模块"""
 import time
 import re
+import sys
 from typing import List, Dict, Any, Optional
 from playwright.sync_api import sync_playwright, Page, Browser, BrowserContext
-from config import Config
+from config import Config, update_llm_config
 from models.database import Database
 from utils.logger import crawler_logger
 
@@ -90,15 +91,142 @@ class XHSCrawler:
         except:
             return 0
 
-    def _setup_browser(self, playwright) -> tuple:
-        """设置浏览器和页面"""
-        crawler_logger.info(f"启动浏览器 | headless={self.headless}")
+    def _check_login_status(self, page: Page) -> bool:
+        """检查登录状态，返回True表示已登录，False表示需要登录"""
+        try:
+            page_content = page.content()
+            page_title = page.title()
+
+            # 检查是否显示"页面不见了"或需要登录
+            if "页面不见了" in page_title or "页面不见了" in page_content:
+                crawler_logger.warning("检测到Cookie失效 - 页面显示'页面不见了'")
+                return False
+            if "登录" in page_content and "注册" in page_content:
+                # 检查是否有登录弹窗
+                login_modal = page.query_selector('[class*="login"], [class*="Login"], .login-container')
+                if login_modal:
+                    crawler_logger.warning("检测到需要登录")
+                    return False
+
+            return True
+        except Exception as e:
+            crawler_logger.error(f"检查登录状态失败: {e}")
+            return True  # 默认认为已登录，继续尝试
+
+    def _wait_for_user_login(self, browser: Browser, context: BrowserContext, page: Page, timeout: int = 60) -> bool:
+        """
+        等待用户扫码登录
+
+        Args:
+            browser: 浏览器实例
+            context: 浏览器上下文
+            page: 页面对象
+            timeout: 超时时间（秒）
+
+        Returns:
+            登录成功返回True，超时返回False
+        """
+        crawler_logger.info("=" * 50)
+        crawler_logger.info("Cookie已失效，请在弹出的浏览器窗口中扫码登录")
+        crawler_logger.info(f"等待时间: {timeout}秒")
+        crawler_logger.info("=" * 50)
+
+        # 打印到控制台（让用户看到）
+        print("\n" + "=" * 60)
+        print("【需要登录】Cookie已失效，请在浏览器窗口中扫码登录")
+        print(f"【等待时间】{timeout}秒内完成登录")
+        print("=" * 60 + "\n")
+
+        # 导航到首页，方便用户看到登录入口
+        try:
+            page.goto("https://www.xiaohongshu.com", wait_until='domcontentloaded', timeout=30000)
+        except:
+            pass
+
+        # 等待用户登录
+        start_time = time.time()
+        check_interval = 2  # 每2秒检查一次
+
+        while time.time() - start_time < timeout:
+            try:
+                # 检查是否登录成功（访问个人主页或检查cookie变化）
+                cookies = context.cookies()
+                # 检查是否有web_session或a1等关键cookie
+                has_session = any(c['name'] in ['web_session', 'a1', 'webId'] for c in cookies)
+
+                if has_session:
+                    # 尝试访问一个需要登录的页面验证
+                    test_page = context.new_page()
+                    try:
+                        test_page.goto("https://www.xiaohongshu.com/explore/67e1b72c000000000e03010e",
+                                       wait_until='domcontentloaded', timeout=10000)
+                        test_content = test_page.content()
+                        test_page.close()
+
+                        if "页面不见了" not in test_content:
+                            crawler_logger.info("登录成功！正在获取新Cookie...")
+
+                            # 获取新Cookie并更新配置
+                            new_cookie_str = '; '.join([f"{c['name']}={c['value']}"
+                                                        for c in cookies
+                                                        if c['domain'].endswith('xiaohongshu.com')])
+
+                            # 更新配置
+                            try:
+                                update_llm_config(
+                                    api_base=Config.GEMINI_API_BASE,
+                                    api_key=Config.GEMINI_API_KEY,
+                                    model=Config.GEMINI_MODEL,
+                                    cookie=new_cookie_str,
+                                    enable_sentiment=Config.ENABLE_SENTIMENT_ANALYSIS
+                                )
+                                self.cookie = new_cookie_str
+                                self.cookies_dict = self._parse_cookie(new_cookie_str)
+                                crawler_logger.info("Cookie已更新到配置文件")
+                                print("\n【登录成功】Cookie已更新，继续爬取任务...\n")
+                            except Exception as e:
+                                crawler_logger.error(f"更新Cookie失败: {e}")
+
+                            return True
+                    except:
+                        if test_page:
+                            try:
+                                test_page.close()
+                            except:
+                                pass
+
+            except Exception as e:
+                crawler_logger.debug(f"登录检查异常: {e}")
+
+            # 显示剩余时间
+            remaining = int(timeout - (time.time() - start_time))
+            if remaining % 10 == 0 and remaining > 0:
+                print(f"【等待登录】剩余 {remaining} 秒...")
+
+            time.sleep(check_interval)
+
+        crawler_logger.error(f"登录超时（{timeout}秒）")
+        print(f"\n【登录超时】{timeout}秒内未完成登录，任务终止\n")
+        return False
+
+    def _setup_browser(self, playwright, force_visible: bool = False) -> tuple:
+        """
+        设置浏览器和页面
+
+        Args:
+            playwright: playwright实例
+            force_visible: 强制使用可见模式（用于登录）
+        """
+        use_headless = self.headless and not force_visible
+        crawler_logger.info(f"启动浏览器 | headless={use_headless}")
         start_time = time.time()
 
-        browser = playwright.chromium.launch(headless=self.headless)
+        browser = playwright.chromium.launch(headless=use_headless)
         crawler_logger.debug(f"浏览器启动成功 | 耗时{time.time()-start_time:.2f}秒")
 
-        context = browser.new_context()
+        context = browser.new_context(
+            user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        )
         crawler_logger.debug("创建浏览器上下文")
 
         context.add_cookies(self.cookies_dict)
@@ -120,87 +248,115 @@ class XHSCrawler:
         Returns:
             作品列表
         """
-        search_url = f"{self.BASE_URL}/search_result?keyword={keyword}"
-        crawler_logger.info(f"开始搜索 | 关键词: {keyword}")
-        crawler_logger.debug(f"搜索URL: {search_url}")
-
-        start_time = time.time()
-        page.goto(search_url, wait_until='networkidle', timeout=60000)
-        load_time = time.time() - start_time
-        crawler_logger.info(f"搜索页面加载完成 | 耗时{load_time:.2f}秒")
-
-        # 等待搜索结果加载
-        time.sleep(3)
-        crawler_logger.debug("等待搜索结果渲染 | 3秒")
-
-        # 滚动加载更多结果
         works = []
-        last_count = 0
-        scroll_times = 0
-        max_scrolls = 20
+        try:
+            search_url = f"{self.BASE_URL}/search_result?keyword={keyword}"
+            crawler_logger.info(f"开始搜索 | 关键词: {keyword}")
+            crawler_logger.debug(f"搜索URL: {search_url}")
 
-        crawler_logger.info(f"开始解析搜索结果 | 最大滚动次数: {max_scrolls}")
+            start_time = time.time()
+            page.goto(search_url, wait_until='domcontentloaded', timeout=60000)
+            load_time = time.time() - start_time
+            crawler_logger.info(f"搜索页面加载完成 | 耗时{load_time:.2f}秒")
 
-        while len(works) < self.max_works and scroll_times < max_scrolls:
-            # 解析笔记卡片
-            sections = page.query_selector_all('section.note-item')
-            crawler_logger.debug(f"找到 {len(sections)} 个笔记卡片")
+            # 等待搜索结果加载
+            time.sleep(5)
+            crawler_logger.debug("等待搜索结果渲染 | 5秒")
 
-            new_works = 0
-            for sec in sections:
+            # 检查是否被重定向到登录页
+            current_url = page.url
+            page_title = page.title()
+            crawler_logger.debug(f"当前URL: {current_url} | 标题: {page_title}")
+
+            if "login" in current_url.lower() or "登录" in page_title:
+                crawler_logger.warning("检测到需要登录，搜索失败")
+                return []
+
+            # 滚动加载更多结果
+            works = []
+            last_count = 0
+            scroll_times = 0
+            max_scrolls = 20
+
+            crawler_logger.info(f"开始解析搜索结果 | 最大滚动次数: {max_scrolls}")
+
+            while len(works) < self.max_works and scroll_times < max_scrolls:
+                # 解析笔记卡片
                 try:
-                    hidden_link = sec.query_selector('a[href*="/explore/"]')
-                    if not hidden_link:
-                        continue
-
-                    href = hidden_link.get_attribute('href') or ''
-                    work_id = self._parse_work_id(href)
-                    if not work_id or any(w['id'] == work_id for w in works):
-                        continue
-
-                    # 获取标题
-                    title = ''
-                    title_elem = sec.query_selector('.title span, .footer .title span')
-                    if title_elem:
-                        title = title_elem.inner_text().strip()
-
-                    # 获取作者
-                    author = ''
-                    author_link = sec.query_selector('.card-bottom-wrapper a[href*="/user/"]')
-                    if author_link:
-                        author = author_link.inner_text().strip()
-
-                    works.append({
-                        'id': work_id,
-                        'title': title,
-                        'author': author,
-                        'like_count': 0,
-                        'url': f"{self.BASE_URL}/explore/{work_id}"
-                    })
-                    new_works += 1
-
-                    if len(works) >= self.max_works:
-                        break
-
+                    sections = page.query_selector_all('section.note-item')
                 except Exception as e:
-                    crawler_logger.warning(f"解析卡片失败 | 错误: {e}")
-                    continue
+                    crawler_logger.warning(f"查询元素失败(可能页面已导航): {e}")
+                    break
 
-            crawler_logger.debug(f"本轮新增作品: {new_works} | 当前总数: {len(works)}")
+                crawler_logger.debug(f"找�� {len(sections)} 个笔记卡片")
 
-            # 滚动加载更多
-            if len(works) == last_count:
-                scroll_times += 1
-                crawler_logger.debug(f"无新作品 | 滚动次数: {scroll_times}/{max_scrolls}")
-            else:
-                scroll_times = 0
+                new_works = 0
+                for sec in sections:
+                    try:
+                        hidden_link = sec.query_selector('a[href*="/explore/"]')
+                        if not hidden_link:
+                            continue
 
-            last_count = len(works)
-            page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
-            time.sleep(2)
+                        href = hidden_link.get_attribute('href') or ''
+                        work_id = self._parse_work_id(href)
+                        if not work_id or any(w['id'] == work_id for w in works):
+                            continue
 
-        crawler_logger.info(f"搜索完成 | 关键词: {keyword} | 作品数: {len(works)}")
-        return works[:self.max_works]
+                        # 获取标题
+                        title = ''
+                        title_elem = sec.query_selector('.title span, .footer .title span')
+                        if title_elem:
+                            title = title_elem.inner_text().strip()
+
+                        # 获取作者
+                        author = ''
+                        author_link = sec.query_selector('.card-bottom-wrapper a[href*="/user/"]')
+                        if author_link:
+                            author = author_link.inner_text().strip()
+
+                        works.append({
+                            'id': work_id,
+                            'title': title,
+                            'author': author,
+                            'like_count': 0,
+                            'url': f"{self.BASE_URL}/explore/{work_id}"
+                        })
+                        new_works += 1
+
+                        if len(works) >= self.max_works:
+                            break
+
+                    except Exception as e:
+                        crawler_logger.warning(f"解析卡片失败 | 错误: {e}")
+                        continue
+
+                crawler_logger.debug(f"本轮新增作品: {new_works} | 当前总数: {len(works)}")
+
+                # 滚动加载更多
+                if len(works) == last_count:
+                    scroll_times += 1
+                    crawler_logger.debug(f"无新作品 | 滚动次数: {scroll_times}/{max_scrolls}")
+
+                    # 如果连续3次滚动都没有新作品，且总数为0，可能是需要登录
+                    if scroll_times >= 3 and len(works) == 0:
+                        crawler_logger.warning("连续多次无结果，可能需要登录")
+                        break
+                else:
+                    scroll_times = 0
+
+                last_count = len(works)
+                try:
+                    page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
+                except:
+                    crawler_logger.warning("滚动失败，页面可能已导航")
+                    break
+                time.sleep(2)
+
+            crawler_logger.info(f"搜索完成 | 关键词: {keyword} | 作品数: {len(works)}")
+            return works[:self.max_works]
+        except Exception as e:
+            crawler_logger.warning(f"搜索过程发生异常: {e}")
+            return works  # 返回已找到的作品（可能为空）
 
     def get_comments(self, work_id: str, page: Page, work_title: str = '') -> List[Dict[str, Any]]:
         """
@@ -221,7 +377,7 @@ class XHSCrawler:
         start_time = time.time()
 
         try:
-            page.goto(url, wait_until='networkidle', timeout=60000)
+            page.goto(url, wait_until='domcontentloaded', timeout=60000)
             load_time = time.time() - start_time
             crawler_logger.debug(f"作品页面加载完成 | 耗时{load_time:.2f}秒")
         except Exception as e:
@@ -229,7 +385,41 @@ class XHSCrawler:
             return []
 
         time.sleep(4)
+
+        # 检查是否被重定向到登录页
+        try:
+            current_url = page.url
+            page_title = page.title()
+            if "login" in current_url.lower() or "页面不见了" in page_title:
+                crawler_logger.warning(f"页面重定向到登录页或404 | work_id={work_id}")
+                return []
+        except Exception as e:
+            crawler_logger.warning(f"检查页面状态失败: {e}")
+            return []
+
         comments = []
+
+        # 调试：保存第一个作品的页面HTML
+        if work_id and not hasattr(self, '_debug_saved'):
+            try:
+                html_content = page.content()
+                debug_path = f'debug_page_{work_id}.html'
+                with open(debug_path, 'w', encoding='utf-8') as f:
+                    f.write(html_content)
+                crawler_logger.info(f"[DEBUG] 页面HTML已保存: {debug_path}")
+                self._debug_saved = True
+            except Exception as e:
+                crawler_logger.warning(f"[DEBUG] 保存HTML失败: {e}")
+
+        # 尝试点击展开评论区
+        try:
+            expand_btn = page.query_selector('[class*="expand"], [class*="showMore"], button:has-text("评论")')
+            if expand_btn:
+                expand_btn.click()
+                time.sleep(2)
+                crawler_logger.debug("点击展开评论区")
+        except:
+            pass
 
         scroll_times = 0
         max_scrolls = 10
@@ -237,26 +427,115 @@ class XHSCrawler:
 
         crawler_logger.debug(f"开始解析评论 | 最大滚动: {max_scrolls} | 每作品最大评论: {self.comments_per_work}")
 
+        # 更新后的选择器列表（适配新版小红书页面）
+        selectors = [
+            # 2024-2025 新版选择器 - note-text是主要选择器
+            '.note-text',
+            '.note-text span',
+            '.note-comment .content',
+            '.note-comment [class*="content"]',
+            '[class*="CommentItem"] [class*="content"]',
+            '[class*="comment-item"] [class*="note-text"]',
+            '[class*="CommentContent"]',
+            '[class*="comment-content"]',
+            # 通用选择器
+            '.comments-container [class*="content"]',
+            '[class*="commentList"] [class*="content"]',
+            '.comment-item [class*="content"]',
+            '[class*="parent-comment"] [class*="content"]',
+            # 更多备选
+            '[class*="Comment"] [class*="text"]',
+            '[class*="comment"] [class*="note-content"]',
+        ]
+
         while len(comments) < self.comments_per_work and scroll_times < max_scrolls:
-            comment_elements = page.query_selector_all(
-                '.comments-container [class*="content"], '
-                '[class*="commentList"] [class*="content"], '
-                '.comment-item [class*="content"], '
-                '[class*="parent-comment"] [class*="content"]'
-            )
+            comment_elements = []
+
+            # 尝试所有选择器
+            try:
+                for selector in selectors:
+                    try:
+                        elements = page.query_selector_all(selector)
+                        if elements:
+                            comment_elements.extend(elements)
+                            if elements:
+                                crawler_logger.debug(f"选择器 '{selector}' 找到 {len(elements)} 个元素")
+                    except:
+                        continue
+            except Exception as e:
+                crawler_logger.warning(f"查询元素时发生错误(可能页面已导航): {e}")
+                break
+
+            # 如果选择器都没找到，尝试通过JS直接获取
+            if not comment_elements:
+                try:
+                    js_elements = page.evaluate('''() => {
+                        let results = [];
+                        // 方法1: 优先查找note-text元素（小红书新版评论区）
+                        let noteTexts = document.querySelectorAll('.note-text');
+                        noteTexts.forEach(el => {
+                            let text = el.innerText || '';
+                            if (text.length > 2 && text.length < 500) {
+                                results.push(text.trim());
+                            }
+                        });
+                        // 方法2: 查找包含comment的class
+                        if (results.length === 0) {
+                            let allDivs = document.querySelectorAll('div, span, p');
+                            allDivs.forEach(div => {
+                                let className = div.className || '';
+                                if (typeof className === 'string' &&
+                                    (className.includes('comment') || className.includes('Comment')) &&
+                                    !className.includes('container') &&
+                                    !className.includes('wrapper') &&
+                                    !className.includes('list')) {
+                                    let text = div.innerText || '';
+                                    if (text.length > 5 && text.length < 500) {
+                                        results.push(text.trim());
+                                    }
+                                }
+                            });
+                        }
+                        // 方法3: 查找评论区常见结构
+                        if (results.length === 0) {
+                            let noteContent = document.querySelectorAll('[class*="note"]');
+                            noteContent.forEach(el => {
+                                let text = el.innerText || '';
+                                if (text.length > 10 && text.length < 500) {
+                                    results.push(text.trim());
+                                }
+                            });
+                        }
+                        return results;
+                    }''')
+                    if js_elements:
+                        crawler_logger.debug(f"JS扫描找到 {len(js_elements)} 个可能元素")
+                        for text in js_elements:
+                            if text and len(text) > 5 and text not in [c['content'] for c in comments]:
+                                skip_keywords = ['回复 @', '查看更多', '展开', '收起', '条评论', '小时前', '天前', '分钟前']
+                                if not any(kw in text for kw in skip_keywords):
+                                    comments.append({
+                                        'content': text,
+                                        'work_id': work_id
+                                    })
+                except Exception as e:
+                    crawler_logger.debug(f"JS扫描失败: {e}")
 
             new_comments = 0
             for elem in comment_elements:
                 try:
                     content = elem.inner_text().strip()
                     if content and len(content) > 5 and content not in [c['content'] for c in comments]:
-                        if not content.startswith('#') or len(content) < 100:
-                            comments.append({
-                                'content': content,
-                                'work_id': work_id
-                            })
-                            new_comments += 1
-                            crawler_logger.debug(f"获取评论 #{len(comments)} | 内容: {content[:50]}...")
+                        # 过滤掉明显的非评论内容
+                        skip_keywords = ['回复 @', '查看更多', '展开', '收起', '条评论', '小时前', '天前', '分钟前']
+                        if not any(kw in content for kw in skip_keywords):
+                            if not content.startswith('#') or len(content) < 100:
+                                comments.append({
+                                    'content': content,
+                                    'work_id': work_id
+                                })
+                                new_comments += 1
+                                crawler_logger.debug(f"获取评论 #{len(comments)} | 内容: {content[:50]}...")
 
                         if len(comments) >= self.comments_per_work:
                             break
@@ -276,6 +555,7 @@ class XHSCrawler:
         elapsed = time.time() - start_time
         crawler_logger.info(f"作品爬取完成 | work_id={work_id} | 评论数: {len(comments)} | 耗时: {elapsed:.2f}秒")
         return comments[:self.comments_per_work]
+
 
     def crawl_all(self, keyword: str, task_id: int = None, progress_callback=None) -> List[Dict[str, Any]]:
         """
@@ -308,6 +588,44 @@ class XHSCrawler:
 
                 works = self.search(keyword, page)
                 total_works = len(works)
+
+                # 如果搜索结果为空，可能是Cookie失效，尝试交互式登录
+                if total_works == 0:
+                    crawler_logger.warning(f"搜索结果为空，可能需要登录")
+
+                    # 关闭当前浏览器
+                    browser.close()
+
+                    # 启动可见模式浏览器等待用户登录
+                    crawler_logger.info("启动可见浏览器窗口，等待用户登录...")
+                    print("\n" + "=" * 60)
+                    print("【需要登录】请在弹出的浏览器窗口中扫码登录")
+                    print("【等待时间】60秒内完成登录")
+                    print("=" * 60 + "\n")
+
+                    browser, context, page = self._setup_browser(p, force_visible=True)
+
+                    # 导航到首页
+                    try:
+                        page.goto("https://www.xiaohongshu.com", wait_until='domcontentloaded', timeout=30000)
+                    except:
+                        pass
+
+                    # 等待用户登录（60秒）
+                    login_success = self._wait_for_user_login(browser, context, page, timeout=60)
+
+                    if not login_success:
+                        crawler_logger.error("用户未在指定时间内完成登录")
+                        return []
+
+                    # 登录成功，重新搜索
+                    crawler_logger.info("登录成功，重新搜索...")
+                    if progress_callback:
+                        progress_callback(0, self.max_works, f"重新搜索... {keyword}")
+
+                    works = self.search(keyword, page)
+                    total_works = len(works)
+
                 crawler_logger.info(f"搜索结果 | 共找到 {total_works} 个作品")
 
                 if total_works == 0:
