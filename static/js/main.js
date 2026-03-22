@@ -293,7 +293,8 @@ function showFailedMessage(taskId) {
 
 // 重新开始失败的任务
 async function retryTask(taskId, keyword) {
-    if (!confirm(`确定要重新开始任务 "${keyword || ''}" 吗？`)) {
+    const confirmed = await showConfirm(`确定要重新开始任务 "${keyword || ''}" 吗？`);
+    if (!confirmed) {
         return;
     }
 
@@ -320,7 +321,6 @@ async function handleCreateTask(e) {
     const commentsPerWork = parseInt(document.getElementById('commentsPerWork').value) || 10;
 
     if (!keyword) {
-        // alert('请输入搜索关键词');
         showToast('请输入搜索关键词','error');
         return;
     }
@@ -336,7 +336,6 @@ async function handleCreateTask(e) {
         const createResult = await createResponse.json();
 
         if (!createResult.success) {
-            // alert('创建任务失败: ' + createResult.error);
             showToast('创建任务失败: ' + createResult.error,'error');
             return;
         }
@@ -352,8 +351,7 @@ async function handleCreateTask(e) {
 
     } catch (error) {
         console.error('创建任务失败:', error);
-        // alert('创建任务失败');
-         showToast('创建任务失败','error');
+        showToast('创建任务失败','error');
     }
 }
 
@@ -370,7 +368,6 @@ async function startTask(taskId) {
 
     } catch (error) {
         console.error('启动任务失败:', error);
-        // alert('启动任务失败');
         showToast('启动任务失败','error');
         
     }
@@ -455,7 +452,6 @@ async function viewResults(taskId) {
         const result = await response.json();
 
         if (!result.success) {
-            // alert('获取结果失败: ' + (result.error || '未知错误'));
             showToast('获取结果失败: ' + (result.error || '未知错误'),'error');
             return;
         }
@@ -501,7 +497,6 @@ async function viewResults(taskId) {
 
     } catch (error) {
         console.error('获取结果失败:', error);
-        // alert('获取结果失败');
         showToast('获取结果失败','error');
     }
 }
@@ -703,7 +698,8 @@ function exportFile(type) {
 
 // 删除任务
 async function deleteTask(taskId, keyword) {
-    if (!confirm(`确定删除任务"${keyword}"吗？\n此操作将删除该任务的所有数据，不可恢复。`)) {
+    const confirmed = await showConfirm(`确定删除任务"${keyword}"吗？\n此操作将删除该任务的所有数据，不可恢复。`);
+    if (!confirmed) {
         return;
     }
 
@@ -723,13 +719,11 @@ async function deleteTask(taskId, keyword) {
             // 刷新任务列表
             loadTasks();
         } else {
-            // alert('删除失败: ' + (result.error || '未知错误'));
             showToast('删除失败: ' + (result.error || '未知错误'),'error');
         }
     } catch (error) {
         console.error('删除任务失败:', error);
-        showToast(删除失败,'error');
-        // alert('删除失败');
+        showToast('删除失败','error');
     }
 }
 
@@ -820,6 +814,65 @@ function showToast(message, type = 'success') {
     setTimeout(() => {
         toast.classList.remove('show');
     }, 2000);
+}
+
+// 显示确认对话框
+function showConfirm(message) {
+    return new Promise((resolve) => {
+        // 创建遮罩层
+        let overlay = document.getElementById('confirmOverlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'confirmOverlay';
+            overlay.className = 'confirm-overlay';
+            document.body.appendChild(overlay);
+        }
+
+        // 创建对话框
+        let dialog = document.getElementById('confirmDialog');
+        if (!dialog) {
+            dialog = document.createElement('div');
+            dialog.id = 'confirmDialog';
+            dialog.className = 'confirm-dialog';
+            dialog.innerHTML = `
+                <div class="confirm-message" id="confirmMessage"></div>
+                <div class="confirm-buttons">
+                    <button class="btn btn-secondary" id="confirmCancel">取消</button>
+                    <button class="btn btn-primary" id="confirmOk">确定</button>
+                </div>
+            `;
+            document.body.appendChild(dialog);
+        }
+
+        document.getElementById('confirmMessage').textContent = message;
+        overlay.style.display = 'block';
+        dialog.style.display = 'block';
+
+        const okBtn = document.getElementById('confirmOk');
+        const cancelBtn = document.getElementById('confirmCancel');
+
+        const cleanup = () => {
+            overlay.style.display = 'none';
+            dialog.style.display = 'none';
+            okBtn.onclick = null;
+            cancelBtn.onclick = null;
+        };
+
+        okBtn.onclick = () => {
+            cleanup();
+            resolve(true);
+        };
+
+        cancelBtn.onclick = () => {
+            cleanup();
+            resolve(false);
+        };
+
+        overlay.onclick = () => {
+            cleanup();
+            resolve(false);
+        };
+    });
 }
 
 async function saveSettings() {
